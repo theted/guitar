@@ -13,6 +13,8 @@ import {
   type EnvelopeTimes,
 } from "./envelope";
 
+const ENDING_EXTRA_SEC = 0.35;
+
 /** A gain shaped by an envelope, kept with its timing so the voice can fade it out */
 type ShapedGain = { param: AudioParam; envelope: EnvelopeConfig; times: EnvelopeTimes };
 
@@ -105,6 +107,7 @@ export const synthesizeSound = (
   /** Identifies the preset, for caching rendered strings */
   soundKey = "custom",
   dampAfterSec?: number,
+  letRing = false,
 ): ActiveVoice => {
   // Voice stealing: the previous voice on this pitch fades out as the new one
   // starts (not when it's scheduled, up to a lookahead window earlier).
@@ -115,6 +118,11 @@ export const synthesizeSound = (
   // the next one is played on another string; slow phrases ring longer
   if (config.pluck) {
     duration = Math.min(config.pluck.length, Math.max(0.4, duration * 3));
+  }
+  if (letRing) {
+    const naturalEnd = envelopeTimes(startTime, duration, config.masterEnvelope).end - startTime;
+    duration = Math.max(duration, naturalEnd) + ENDING_EXTRA_SEC;
+    if (config.pluck) duration = Math.min(config.pluck.length, duration);
   }
 
   // Polyphony cap: if we're at the limit, evict the oldest active voice.

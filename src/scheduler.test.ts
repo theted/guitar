@@ -63,7 +63,22 @@ describe("AudioScheduler", () => {
     expect(audio.playSemitoneAt).toHaveBeenLastCalledWith(4, 10.2, {
       duration: 0.2,
       type: "sine",
+      dampAfterSec: undefined,
+      letRing: true,
     });
+  });
+
+  it("only lets the last note of a single pass ring, not loop turns", () => {
+    const phrase = events(
+      { abs: 0, startTimeSec: 0, durSec: 0.2, index: 0 },
+      { abs: 2, startTimeSec: 0.1, durSec: 0.2, index: 1 },
+    );
+    scheduler.startPhraseSession(phrase, vi.fn(), "sine");
+    expect(audio.playSemitoneAt.mock.calls.map((call) => call[2].letRing)).toEqual([undefined, true]);
+    scheduler.stopAll();
+    audio.playSemitoneAt.mockClear();
+    scheduler.startPhraseSession(phrase, vi.fn(), "sine", 0.2);
+    expect(audio.playSemitoneAt.mock.calls.map((call) => call[2].letRing)).toEqual([undefined, undefined]);
   });
 
   it("strums a chord low to high, a gap between notes, each lighting as it sounds", () => {

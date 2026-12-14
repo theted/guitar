@@ -211,7 +211,9 @@ plucked string buffer ─────┴→ [filter] → [distortion] → [delay
   `concertOctave()` in `constants/tunings.ts`. Choosing a tuning sets its
   string count and, between guitar and bass, its octave.
 
-- `playSemitoneAt(semitone, atTime, { duration, type, dampAfterSec })` is the only entry point.
+- `playSemitoneAt(semitone, atTime, { duration, type, dampAfterSec, letRing })` is the only entry point.
+- The final note of a single pass gets 350 ms beyond its natural envelope
+  (`letRing`, capped at a pluck buffer's length); looping doesn't change its timing.
 - Every voice (and the reverb return) connects to the **master bus**
   (`getMasterBus()`), not to `destination`, so `setMasterVolume(0–1)` affects
   sounding notes and tails and costs nothing per note. The master feeds a
@@ -314,6 +316,10 @@ One persisted Zustand store. Read with selectors (`useShallow` for objects),
 write with `setFormState`. Nothing needs to stop playback first: a change
 while a phrase plays (key, scale, chord, position, pattern, tempo, sound,
 tuning…) is picked up live — see below.
+
+New players start on Ambient marimba; a saved sound remains untouched.
+The header's exercise presets set their sound, scale, pattern, tuning and room
+together while leaving volume, mute and display preferences alone.
 
 Persistence is versioned (currently 8). `migrateFormState` keeps only fields
 that still exist in `initial`, so settings dropped in a past version don't

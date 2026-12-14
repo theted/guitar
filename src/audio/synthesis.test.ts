@@ -128,7 +128,7 @@ const fakeContext = ({ cancelAndHold = true } = {}) => {
     gainsInto: (target: unknown) => gains.filter((node) => node.outputs.has(target)),
     envelopeNodes,
     envelopes: () => envelopeNodes().map((node) => node.gain),
-    play: (sound: SoundType, start: number, duration: number, semitone = 0, dampAfterSec?: number) =>
+    play: (sound: SoundType, start: number, duration: number, semitone = 0, dampAfterSec?: number, letRing = false) =>
       synthesizeSound(
         ctx as unknown as AudioContext,
         semitone,
@@ -138,6 +138,7 @@ const fakeContext = ({ cancelAndHold = true } = {}) => {
         SOUND_PRESETS[sound],
         sound,
         dampAfterSec,
+        letRing,
       ),
   };
 };
@@ -277,6 +278,20 @@ describe('synthesizeSound', () => {
     expect(audio.sources[0].stopped).toBeCloseTo(1.07);
     expect(audio.sources[1].stopped).toBeCloseTo(1.408);
   });
+
+  it.each(['marimba-ambient', 'bells', 'acoustic-steel'] as const)(
+    'gives the final %s note an extra 350 ms without cutting its natural release',
+    (sound) => {
+      const regular = fakeContext();
+      regular.play(sound, 1, 0.2);
+      const normalEnd = regular.sources[0].stopped!;
+      activeVoices.clear();
+      voicesByNote.clear();
+      const ending = fakeContext();
+      ending.play(sound, 1, 0.2, 0, undefined, true);
+      expect(ending.sources[0].stopped).toBeCloseTo(normalEnd + 0.35, 6);
+    },
+  );
 });
 
 describe('the shared reverb', () => {

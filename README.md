@@ -27,15 +27,16 @@ Guitar Scale Finder is a React-based educational tool that helps guitarists visu
   - Arpeggios — chord arpeggio, triads, sevenths, sweep, neo-classical
   - Technique — alternate picking, pedal tone, sequences, skip patterns
   - Metal — power chords, djent palm mutes, polyrhythms, breakdowns, tremolo, legato
-- **Presets** in the header recalls E Blues in standard tuning: the four-octave Snake
-  at 700 bpm with Marimba or Ambient marimba, or the two-octave steel-string run at 300 bpm.
-  Volume, mute and display preferences are preserved.
+- **Presets** in the header pair scales and patterns with sounds, from ambient marimba
+  and bells to guitar, bass and synth. Each sets its tuning and Room; volume, mute and
+  display preferences are preserved. The original E Blues Snake is there too.
 - A phrase strip showing the notes and their pitch contour, following along as they sound
 - Phrases are fingered like a player would: they start at the nut, and only the fret being played lights up
   (or light the pitch everywhere, or every octave, if you prefer)
 - Phrases are laid out on the neck you're looking at — they start at the lowest
   available tonic and never run past the top fret
 - Loop mode, swing feel, descending runs, 1–5 octave range
+- A single pass lets its closing note linger; loops stay in time
 
 ### Instrument configuration
 - 28 tuning presets: standard, drop, open, DADGAD, extended range, bass
@@ -55,7 +56,8 @@ Guitar Scale Finder is a React-based educational tool that helps guitarists visu
 - Light and dark themes following the system setting
 - Master volume with a one-click mute in the playback bar
 - Plucked phrases let strings ring until picked again, with a soft peak ceiling for loud chords
-- Ambient marimba pairs a soft mallet strike with a long stereo hall. Adjust it with Room.
+- Ambient marimba is the default sound for new players: a soft mallet strike in a
+  long stereo hall. Adjust it with Room; existing saved sounds are preserved.
 - The played string vibrates from the finger towards the body unless motion is reduced
 - Note highlighting during playback, with an adjustable trail (100–4000 ms)
 - Hide the scale highlighting entirely to test yourself against a blank neck

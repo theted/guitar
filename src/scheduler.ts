@@ -141,6 +141,7 @@ class AudioScheduler {
           duration: Math.max(0.2, evt.durSec),
           type: session.soundType,
           dampAfterSec: evt.dampAfterSec,
+          ...(session.loopDurationSec === null && session.nextScheduleIdx === session.events.length && { letRing: true }),
         });
       } catch (error) {
         console.error('Failed to schedule note:', error);
