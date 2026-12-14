@@ -117,9 +117,18 @@ describe("migrateFormState — v7", () => {
     expect(migrateFormState({ startOctave: 5 }).startOctave).toBe(5);
   });
 
-  it("keeps a stored sound, and starts new players on a steel-string guitar", () => {
+  it("keeps a stored sound, and starts new players on ambient marimba", () => {
     expect(migrateFormState({ soundType: "marimba" }).soundType).toBe("marimba");
-    expect(migrateFormState({}).soundType).toBe("acoustic-steel");
+    expect(migrateFormState({ soundType: "acoustic-steel" }).soundType).toBe("acoustic-steel");
+    expect(migrateFormState({}).soundType).toBe("marimba-ambient");
+  });
+
+  it("preserves a current-version saved sound on rehydration", async () => {
+    const { useFormStore } = await import("./store");
+    localStorage.setItem("formState", JSON.stringify({ state: { soundType: "acoustic-steel" }, version: 8 }));
+    await useFormStore.persist.rehydrate();
+    expect(useFormStore.getState().soundType).toBe("acoustic-steel");
+    localStorage.removeItem("formState");
   });
 });
 

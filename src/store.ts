@@ -85,7 +85,7 @@ const initial: FormState = {
   glowColor: DEFAULT_GLOW_COLOR,
   showNextNote: true,
   labelMode: 'note',
-  soundType: 'acoustic-steel',
+  soundType: 'marimba-ambient',
   reverb: 'normal',
   // The top string's octave: 4 puts high E at E4, a real guitar's pitch
   startOctave: 4,

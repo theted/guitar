@@ -41,6 +41,28 @@ describe('Header', () => {
     });
   });
 
+  it('loads the bells exercise and resets unrelated practice selections', () => {
+    setFormState({ tuningName: 'Bass Standard', strings: 4, startOctave: 2, selectedPosition: 2, selectedChordDegree: 1, swing: true, phraseLoop: true, muted: true });
+    renderHeader();
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Presets' }), { key: 'b' });
+    expect(useFormStore.getState()).toMatchObject({
+      tone: 'g', scale: 'major', phraseMode: 'sevenths', phraseOctaves: 2, bpm: 180,
+      soundType: 'bells', reverb: 'high', tuningName: 'Standard', strings: 6, startOctave: 4,
+      selectedPosition: null, selectedChordDegree: null, swing: false, phraseLoop: false, muted: true,
+    });
+  });
+
+  it('sets the bass tuning and concert register for the picked bass exercise', () => {
+    setFormState({ tuningName: 'Standard', strings: 6, startOctave: 4, reverb: 'high', swing: true });
+    renderHeader();
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Presets' }), { key: 'p' });
+    expect(useFormStore.getState()).toMatchObject({
+      tone: 'e', scale: 'pentatonic', phraseMode: 'pedal-tone', phraseOctaves: 2, bpm: 240,
+      soundType: 'bass-picked', tuningName: 'Bass Standard', strings: 4, startOctave: 2,
+      reverb: 'normal', swing: false,
+    });
+  });
+
   it('titles the page with the key and scale', () => {
     renderHeader();
     const title = screen.getByRole('heading', { level: 1 });

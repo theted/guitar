@@ -205,7 +205,7 @@ const HelpDialog: React.FC<HelpDialogProps> = ({ open, onClose }) => {
             <Section id="help-play">
               <Terms items={[
                 ['Play', <>The round button at the bottom, or <Kbd>Space</Kbd>. <Kbd>Esc</Kbd> stops. A new key, pattern, tempo or sound carries on from the same step without stopping.</>],
-                ['Presets', <>In the header, load a complete E Blues exercise in standard tuning. Try the four-octave Snake with Marimba, or Ambient marimba for a softer attack and a long stereo reverb. Volume, mute and display settings stay yours.</>],
+                ['Presets', <>In the header, explore ready-made exercises pairing scales and patterns with sounds, from Ambient marimba and bells to guitar, bass and synth. Presets set the tuning and Room too; volume, mute and display settings stay yours.</>],
                 ['Pattern', <>{PATTERN_COUNT} ways through the scale, grouped as {and(PHRASE_MODE_GROUPS.map((g) => g.label))}. Each starts from the lowest tonic on the neck.</>],
                 ['Octaves', <>How far the pattern climbs. Spans that don't fit on the neck are greyed out.</>],
                 ['Descend, Loop, Swing', <>Come back down after going up; repeat until stopped; play the notes in long–short pairs.</>],

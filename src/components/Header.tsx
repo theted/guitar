@@ -21,7 +21,8 @@ type HeaderProps = {
 type Exercise = {
   value: string;
   label: string;
-  settings: Pick<FormState, 'phraseMode' | 'phraseOctaves' | 'bpm' | 'soundType'>;
+  settings: Pick<FormState, 'phraseMode' | 'phraseOctaves' | 'bpm' | 'soundType'> &
+    Partial<Pick<FormState, 'tone' | 'scale' | 'reverb' | 'swing' | 'tuningName' | 'strings' | 'startOctave'>>;
 };
 
 const snake = { phraseMode: 'snake', phraseOctaves: 4, bpm: 700 } as const;
@@ -39,6 +40,65 @@ const PRESETS: Array<{ label: string; options: Exercise[] }> = [
       value: 'steel', label: 'Steel-string · 300 bpm',
       settings: { phraseMode: 'full-scale', phraseOctaves: 2, bpm: 300, soundType: 'acoustic-steel' },
     }],
+  },
+  {
+    label: 'Atmospheres',
+    options: [
+      {
+        value: 'moonlit-mallets', label: 'Ambient marimba · A Hirajoshi · Snake',
+        settings: { ...snake, tone: 'a', scale: 'hirajoshi', bpm: 360, phraseOctaves: 2, soundType: 'marimba-ambient', reverb: 'high' },
+      },
+      {
+        value: 'bell-garden', label: 'Bells · G Major · Sevenths',
+        settings: { tone: 'g', scale: 'major', phraseMode: 'sevenths', phraseOctaves: 2, bpm: 180, soundType: 'bells', reverb: 'high' },
+      },
+      {
+        value: 'lydian-clouds', label: 'Synth pad · C Lydian · Full scale',
+        settings: { tone: 'c', scale: 'lydian', phraseMode: 'full-scale', phraseOctaves: 2, bpm: 90, soundType: 'synth-pad', reverb: 'high' },
+      },
+      {
+        value: 'dorian-breath', label: 'Flute · D Dorian · Thirds',
+        settings: { tone: 'd', scale: 'dorian', phraseMode: 'thirds', phraseOctaves: 2, bpm: 200, soundType: 'flute', reverb: 'high' },
+      },
+    ],
+  },
+  {
+    label: 'Strings & grooves',
+    options: [
+      {
+        value: 'nylon-minor', label: 'Nylon guitar · A Harmonic minor · Full scale',
+        settings: { tone: 'a', scale: 'harmonic minor', phraseMode: 'full-scale', phraseOctaves: 2, bpm: 180, soundType: 'acoustic-nylon' },
+      },
+      {
+        value: 'clean-swing', label: 'Clean guitar · E Dorian · Swung thirds',
+        settings: { tone: 'e', scale: 'dorian', phraseMode: 'thirds', phraseOctaves: 2, bpm: 240, soundType: 'guitar-clean', swing: true },
+      },
+      {
+        value: 'overdrive', label: 'Overdriven guitar · E Minor · Power chords',
+        settings: { tone: 'e', scale: 'minor', phraseMode: 'power-chord', phraseOctaves: 2, bpm: 280, soundType: 'guitar-distorted', reverb: 'low' },
+      },
+      {
+        value: 'picked-bass', label: 'Picked bass · E Pentatonic minor · Pedal tone',
+        settings: { tone: 'e', scale: 'pentatonic', phraseMode: 'pedal-tone', phraseOctaves: 2, bpm: 240, soundType: 'bass-picked', tuningName: 'Bass Standard', strings: 4, startOctave: 2 },
+      },
+    ],
+  },
+  {
+    label: 'Keys & synth',
+    options: [
+      {
+        value: 'piano-triads', label: 'Piano · C Major · Triads',
+        settings: { tone: 'c', scale: 'major', phraseMode: 'triads', phraseOctaves: 2, bpm: 240, soundType: 'piano' },
+      },
+      {
+        value: 'organ-swing', label: 'Organ · G Mixolydian · Swung thirds',
+        settings: { tone: 'g', scale: 'mixolydian', phraseMode: 'thirds', phraseOctaves: 2, bpm: 210, soundType: 'organ', swing: true },
+      },
+      {
+        value: 'synth-cascade', label: 'Synth lead · A Minor · Snake complex',
+        settings: { tone: 'a', scale: 'minor', phraseMode: 'snake-complex', phraseOctaves: 2, bpm: 360, soundType: 'synth-lead' },
+      },
+    ],
   },
 ];
 
@@ -114,7 +174,7 @@ const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenHelp }) => {
             onValueChange={loadPreset}
             groups={PRESETS}
             aria-label="Presets"
-            title="Load an exercise in standard tuning"
+            title="Load a sound and exercise"
             placeholder={
               <span className="flex items-center gap-2">
                 <AudioLines className="h-4 w-4" aria-hidden />
