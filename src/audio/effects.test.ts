@@ -39,6 +39,7 @@ describe('reverbRouting', () => {
       square: [0.1, 1],
       saw: [0.1, 1],
       marimba: [0.1, 1],
+      'marimba-ambient': [0.5, 0.5],
       organ: [0.1, 1],
       piano: [0.1, 1],
       'acoustic-steel': [0.14, 0.86],

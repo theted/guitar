@@ -45,6 +45,13 @@ const POP_MS = 120;
 const POP_SCALE = 1.3;
 const TRAIL_SCALE = 0.7;
 
+// A slowed-down string excursion, alternating about its resting position.
+const STRING_VIBRATION = [1, -0.86, 0.72, -0.6, 0.5, -0.4, 0.3, -0.2, 0.1, 0].map((scale) => ({
+  transform: `scaleY(${scale})`,
+  opacity: Math.abs(scale),
+  easing: 'ease-in-out',
+}));
+
 /**
  * Keyframes for one flash lasting `durationMs`, of which the first `holdMs`
  * is the note being played. `pop` adds the size changes (frets only, and not
@@ -101,6 +108,7 @@ class ToneAnimationManager {
   private byPitchClassAlways = new Map<number, Set<HTMLElement>>();
   // "s{stringIndex}f{fret}" → the single element at that fretboard location
   private byFret = new Map<string, HTMLElement>();
+  private strings = new Map<number, HTMLElement>();
   // phrase step index → the element showing that step
   private byStep = new Map<number, HTMLElement>();
   // scroll container of the phrase steps, so the playing step stays visible
@@ -191,6 +199,13 @@ class ToneAnimationManager {
     element.dataset.toneFret = key;
   }
 
+  registerString(element: HTMLElement, stringIndex: number): () => void {
+    this.strings.set(stringIndex, element);
+    return () => {
+      if (this.strings.get(stringIndex) === element) this.strings.delete(stringIndex);
+    };
+  }
+
   /**
    * Register an element as the display of one phrase step. Steps are identified
    * by position in the sequence, so a phrase can revisit the same pitch without
@@ -250,6 +265,12 @@ class ToneAnimationManager {
     const element = this.byFret.get(this.fretKey(stringIndex, fret));
     if (!element) return;
     this.flashElement(element, durationMs, holdMs);
+    const string = this.strings.get(stringIndex);
+    if (string && !this.reducedMotion) {
+      // The vibrating part runs from the finger towards the body, even in RTL.
+      string.style.gridColumnStart = String(fret + 1);
+      this.animate(string, STRING_VIBRATION, Math.min(durationMs, 420));
+    }
     const pc = element.dataset.tonePc;
     if (pc !== undefined) {
       this.byPitchClassAlways.get(parseInt(pc, 10))?.forEach((el) => this.flashElement(el, durationMs, holdMs));

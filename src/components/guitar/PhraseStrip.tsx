@@ -14,13 +14,13 @@ type StepProps = {
   index: number;
   label: string;
   isTonic: boolean;
-  /** First note of an octave pass — gets a divider to show the phrase's shape */
-  startsGroup: boolean;
+  /** Pitch within this phrase, from lowest (0) to highest (1) */
+  height: number;
 };
 
 // Memoized on primitives: rebuilding the event list (a BPM change, say) leaves
 // every step untouched, so the registry entries survive.
-const PhraseStep: React.FC<StepProps> = React.memo(({ index, label, isTonic, startsGroup }) => {
+const PhraseStep: React.FC<StepProps> = React.memo(({ index, label, isTonic, height }) => {
   const ref = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
@@ -33,13 +33,15 @@ const PhraseStep: React.FC<StepProps> = React.memo(({ index, label, isTonic, sta
   return (
     <div
       ref={ref}
-      className={cx(
-        'tabular relative shrink-0 select-none rounded-md px-1.5 py-1 text-xs font-medium',
-        startsGroup ? 'ml-3' : '',
-        isTonic ? 'text-ink shadow-[inset_0_-3px_0_var(--tonic)]' : 'text-ink-2'
-      )}
+      className="tabular relative isolate flex max-w-12 shrink-0 grow select-none flex-col items-center gap-0.5 rounded-md px-1.5 py-1 text-xs font-medium"
     >
-      {label}
+      <span className="relative h-5 w-full" aria-hidden>
+        <span
+          className={cx('absolute inset-x-0 h-1 rounded-full', isTonic ? 'bg-tonic' : 'bg-ink-3')}
+          style={{ bottom: `${height * 80}%` }}
+        />
+      </span>
+      <span className={isTonic ? 'text-ink' : 'text-ink-2'}>{label}</span>
       <span className="tone-overlay" />
       <span className="tone-cue" />
     </div>
@@ -73,19 +75,16 @@ const PhraseStrip: React.FC<Props> = ({ events }) => {
 
   // Rebuilt whenever the event list is, but the steps below are memoized on
   // primitives — a tempo change re-runs this and touches no DOM.
-  const steps = useMemo(
-    () =>
-      events.map(({ abs }, index) => {
-        const isTonic = relativeTo(abs, keyOffset) === 0;
-        return {
-          label: pretty(formatNoteWithOctave(abs, spellingMap)),
-          isTonic,
-          // Each pass through the scale restarts on the tonic
-          startsGroup: index > 0 && isTonic,
-        };
-      }),
-    [events, spellingMap, keyOffset]
-  );
+  const steps = useMemo(() => {
+    const pitches = events.map(({ abs }) => abs);
+    const low = Math.min(...pitches);
+    const high = Math.max(...pitches);
+    return pitches.map((abs) => ({
+      label: pretty(formatNoteWithOctave(abs, spellingMap)),
+      isTonic: relativeTo(abs, keyOffset) === 0,
+      height: high === low ? 0.5 : (abs - low) / (high - low),
+    }));
+  }, [events, spellingMap, keyOffset]);
 
   if (steps.length === 0) return null;
 
@@ -106,7 +105,7 @@ const PhraseStrip: React.FC<Props> = ({ events }) => {
             index={index}
             label={step.label}
             isTonic={step.isTonic}
-            startsGroup={step.startsGroup}
+            height={step.height}
           />
         ))}
       </div>

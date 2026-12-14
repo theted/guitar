@@ -19,6 +19,7 @@ class FakeAudioContext {
   currentTime = 0;
   destination = { name: 'destination' };
   createGain() { return new FakeGain(); }
+  createWaveShaper() { return { curve: null, connect() {} }; }
 }
 
 type Context = typeof import('./context');
@@ -38,6 +39,17 @@ describe('reverb return bus', () => {
     const bus = audio.getReverbBus() as unknown as FakeGain;
     expect(bus.outputs).toEqual([audio.getMasterBus()]);
     expect(audio.getReverbBus()).toBe(bus);
+  });
+
+  it('passes quiet samples unchanged and rounds loud strums below full scale', () => {
+    const master = audio.getMasterBus() as unknown as FakeGain;
+    const headroom = master.outputs[0] as FakeGain;
+    const { curve } = headroom.outputs[0] as { curve: Float32Array };
+    const output = (x: number) => curve[Math.round((1 + x * headroom.gain.value) * (curve.length - 1) / 2)];
+    expect([-0.5, 0, 0.5].map(output)).toEqual([-0.5, 0, 0.5]);
+    expect(output(1.5)).toBeGreaterThan(output(1));
+    expect(output(1.5)).toBeLessThan(1);
+    expect(output(-1.5)).toBe(-output(1.5));
   });
 
   it('starts at a level set before it existed', () => {

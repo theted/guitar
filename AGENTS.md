@@ -45,7 +45,7 @@ src/
 │   ├── envelope.ts             # Envelope timing and stop plans, pure (tested without Web Audio)
 │   ├── effects.ts              # Reverb / distortion / delay nodes (cached)
 │   ├── pluck.ts                # Karplus-Strong plucked strings, rendered + cached
-│   └── presets.ts              # SoundType and the 19 sound configs
+│   └── presets.ts              # SoundType and the 20 sound configs
 ├── theory/
 │   ├── pitch.ts                # mod12, relativeTo — the pitch-class primitives
 │   ├── spelling.ts             # Enharmonic spelling (Bb vs A#) per key
@@ -197,21 +197,26 @@ plucked string buffer ─────┴→ [filter] → [distortion] → [delay
   designed with. At Off voices send nothing, so no reverb runs at all.
 
 - **Plucked sounds** (the guitars and basses) set `pluck` instead of oscillator
-  `layers`: `pluck.ts` renders each note once by Karplus-Strong synthesis (a
-  noise burst circulating in a one-period delay line with a damping filter,
-  fractionally tuned, within 5 cents across the neck) and caches the buffer
-  per sound and pitch. A plucked note rings on for up to `pluck.length`
-  (three steps' worth), like a string you don't damp.
+  `layers`: `pluck.ts` circulates a triangular displacement and filtered pick
+  noise in a fractionally tuned Karplus-Strong loop, compensating filter loss
+  at the fundamental. Buffers are cached per sound and pitch. A pluck rings
+  for up to three steps, capped at `pluck.length`. `usePhraseEvents` computes
+  `dampAfterSec` to the next pick on that string, including across loop seams.
+  Only plucked sounds use it, regardless of the display's flash mode.
+- **Ambient marimba** has its own soft bar modes and a shared 4.2 s stereo
+  hall; the original Marimba still uses the default room.
 - Voice stealing fades the old voice **at the new note's start time**, not
   when the new note is scheduled (up to a lookahead window earlier).
 - The neck plays at real pitch: octave 4 (top string) is guitar, 2 is bass —
   `concertOctave()` in `constants/tunings.ts`. Choosing a tuning sets its
   string count and, between guitar and bass, its octave.
 
-- `playSemitoneAt(semitone, atTime, { duration, type })` is the only entry point.
+- `playSemitoneAt(semitone, atTime, { duration, type, dampAfterSec })` is the only entry point.
 - Every voice (and the reverb return) connects to the **master bus**
   (`getMasterBus()`), not to `destination`, so `setMasterVolume(0–1)` affects
-  sounding notes and tails and costs nothing per note.
+  sounding notes and tails and costs nothing per note. The master feeds a
+  shared soft ceiling (`connectOutput`) before the destination; samples up
+  to magnitude 0.75 pass unchanged.
 - Voice stealing per pitch plus a hard `MAX_POLYPHONY` cap keep the node graph
   bounded, and the rooms are shared. Reverb impulses and distortion curves are
   cached — generating them per note was measurably expensive.
@@ -272,10 +277,11 @@ class toggling per note. Three registries:
 | `applyToneClass(el, abs, { anyOctave: true })` | `flashTone(abs)` in either mode | scale legend |
 | `registerStep(el, index)` | `flashStep(index)` | phrase strip |
 
-What lights up is the `flashMode` setting. In `fret` (the default) phrases are
-fingered by `theory/fingering.ts` (start at the nut, cross strings rather than
-shift, shift as little as possible), so every event carries a `stringIndex`/
-`fret` and plays through `flashAt`. Fret clicks pass their location too.
+Phrases are fingered by `theory/fingering.ts` in every flash mode (start at
+the nut, cross strings rather than shift, shift as little as possible). In
+`fret` (the default) playback uses that `stringIndex`/`fret` through `flashAt`.
+Fret clicks pass their location too. `registerString` binds one vibration
+overlay per string; `flashAt` spans it from the played fret to the body.
 `flashAt` also lights the pitch's `anyOctave` elements (the legend). Position
 practice always uses its box path. The other two modes flash by pitch through
 the registry modes: `pitch-class` flashes every octave of a note,
@@ -290,8 +296,8 @@ then drops to a dim, smaller trail that fades out over the Note glow length.
 At a fast tempo many notes glow at once, and only the current one is bright.
 Reduce motion keeps the brightness steps but drops the size changes. The
 colour is the `--glow` token, set from the Glow colour setting in `App`. The
-legend and phrase steps tint by blending (multiply on light, screen on dark),
-so the preset colours are saturated rather than pale.
+legend and phrase steps tint behind the labels. The bars above the steps
+show relative pitch within the phrase. Reduce motion skips string vibration.
 
 The next note of a phrase is **cued** while the current one plays (the
 Show the next note setting, on by default). `playNote` looks up the step after
@@ -336,7 +342,7 @@ shortcuts leave a keyboard-focused `gridcell` alone.
 
 ```
 App
-├── Header                    what: key row · title/scale picker · ScaleLegend (flashes)
+├── Header                    exercise presets · key row · title/scale picker · ScaleLegend (flashes)
 ├── Guitar                    how it's shown
 │   ├── ChordStrip            diatonic chords, Triads | 7ths (heptatonic scales only)
 │   ├── PositionStrip         position boxes

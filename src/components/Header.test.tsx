@@ -31,6 +31,16 @@ describe('Header', () => {
     expect(onOpenHelp).toHaveBeenCalledTimes(1);
   });
 
+  it.each([['m', 'marimba'], ['a', 'marimba-ambient']])('recalls the four-octave Snake exercise with %s', (key, soundType) => {
+    setFormState({ tone: 'c', selectedPosition: 1, selectedChordDegree: 2, muted: true, volume: 25, leftHanded: true });
+    renderHeader();
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Presets' }), { key });
+    expect(useFormStore.getState()).toMatchObject({
+      tone: 'e', scale: 'blues', phraseMode: 'snake', phraseOctaves: 4, bpm: 700, soundType,
+      selectedPosition: null, selectedChordDegree: null, muted: true, volume: 25, leftHanded: true,
+    });
+  });
+
   it('titles the page with the key and scale', () => {
     renderHeader();
     const title = screen.getByRole('heading', { level: 1 });

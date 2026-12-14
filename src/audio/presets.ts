@@ -6,6 +6,7 @@ export type SoundType =
   | "guitar-muted"
   | "bass-picked"
   | "marimba"
+  | "marimba-ambient"
   | "sine"
   | "organ"
   | "piano"
@@ -79,6 +80,20 @@ export const SOUND_PRESETS: Record<SoundType, SoundConfig> = {
     filter: { type: "bandpass", frequency: 2, Q: 6 },
   },
 
+  // The high bar modes die away before the next strike. The octave
+  // comes in more slowly and hangs behind the fundamental in the hall.
+  "marimba-ambient": {
+    layers: [
+      { frequency: 1, type: "sine", gain: 1 },
+      { frequency: 2, type: "sine", gain: 0.17, detune: -4, envelope: { attack: 0.04, decay: 0.28 } },
+      { frequency: 4, type: "sine", gain: 0.34, envelope: { attack: 0.002, decay: 0.08, sustain: 0.01 } },
+      { frequency: 9.2, type: "sine", gain: 0.12, envelope: { attack: 0.002, decay: 0.04, sustain: 0.001 } },
+    ],
+    masterEnvelope: { attack: 0.006, attackLevel: 0.42, decay: 0.16, sustain: 0.2, release: 0.66 },
+    filter: { type: "lowpass", frequency: 5200, Q: 0.5 },
+    effects: { reverb: { roomSize: 1.4, damping: 0.24, wet: 0.5 } },
+  },
+
   organ: {
     layers: [
       { frequency: 1, type: "sine", gain: 0.8 },
@@ -114,7 +129,7 @@ export const SOUND_PRESETS: Record<SoundType, SoundConfig> = {
   "acoustic-nylon": {
     layers: [],
     pluck: { brightness: 0.38, sustain: 2.6, pickPosition: 0.24, damping: 0.55, length: 2.2 },
-    masterEnvelope: { attack: 0.001, attackLevel: 1.1, decay: 0.05, sustain: 1.1, release: 0.12 },
+    masterEnvelope: { attack: 0.001, attackLevel: 0.8, decay: 0.05, sustain: 0.8, release: 0.12 },
     filter: { type: "lowpass", frequency: 3800, Q: 0.5 },
     effects: { reverb: { roomSize: 0.3, damping: 0.5, wet: 0.16 } },
   },
@@ -122,7 +137,7 @@ export const SOUND_PRESETS: Record<SoundType, SoundConfig> = {
   "guitar-clean": {
     layers: [],
     pluck: { brightness: 0.6, sustain: 4, pickPosition: 0.1, damping: 0.45, length: 2.6 },
-    masterEnvelope: { attack: 0.001, attackLevel: 0.9, decay: 0.05, sustain: 0.9, release: 0.12 },
+    masterEnvelope: { attack: 0.001, attackLevel: 0.75, decay: 0.05, sustain: 0.75, release: 0.12 },
     filter: { type: "lowpass", frequency: 4200, Q: 0.9 },
     effects: {
       delay: { time: 0.18, feedback: 0.2, wet: 0.12 },
@@ -152,14 +167,14 @@ export const SOUND_PRESETS: Record<SoundType, SoundConfig> = {
   bass: {
     layers: [],
     pluck: { brightness: 0.3, sustain: 3.5, pickPosition: 0.28, damping: 0.55, length: 2.6 },
-    masterEnvelope: { attack: 0.001, attackLevel: 0.9, decay: 0.05, sustain: 0.9, release: 0.12 },
+    masterEnvelope: { attack: 0.001, attackLevel: 0.6, decay: 0.05, sustain: 0.6, release: 0.12 },
     filter: { type: "lowpass", frequency: 1600, Q: 0.7 },
   },
 
   "bass-picked": {
     layers: [],
     pluck: { brightness: 0.65, sustain: 3, pickPosition: 0.12, length: 2.4 },
-    masterEnvelope: { attack: 0.001, attackLevel: 1.2, decay: 0.05, sustain: 1.2, release: 0.12 },
+    masterEnvelope: { attack: 0.001, attackLevel: 1, decay: 0.05, sustain: 1, release: 0.12 },
     filter: { type: "lowpass", frequency: 3000, Q: 0.8 },
     effects: { distortion: { drive: 2.5, tone: 0.6, wet: 0.25 } },
   },

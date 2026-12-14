@@ -18,6 +18,7 @@ type PickerProps = {
   disabled?: boolean;
   className?: string;
   title?: string;
+  placeholder?: React.ReactNode;
 };
 
 const TRIGGER: Record<NonNullable<PickerProps["variant"]>, string> = {
@@ -44,6 +45,7 @@ export const Picker: React.FC<PickerProps> = ({
   disabled,
   className,
   title,
+  placeholder,
 }) => (
   <SelectPrimitive.Root value={value} onValueChange={onValueChange} disabled={disabled}>
     <SelectPrimitive.Trigger
@@ -56,7 +58,7 @@ export const Picker: React.FC<PickerProps> = ({
       )}
     >
       <span className="truncate">
-        <SelectPrimitive.Value />
+        <SelectPrimitive.Value placeholder={placeholder} />
       </span>
       <SelectPrimitive.Icon asChild>
         <ChevronDown className={ICON[variant]} aria-hidden />

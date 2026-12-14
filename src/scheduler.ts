@@ -31,9 +31,11 @@ export type PlaybackEvent = {
   durSec: number;
   /** Position in the sequence, so the UI can follow along */
   index: number;
-  /** Set when the event targets one specific fretboard location */
+  /** Where this note is fingered */
   stringIndex?: number;
   fret?: number;
+  /** Time to the next pick on the same string, for plucked sounds only */
+  dampAfterSec?: number;
   /** Time until the next step: how long the UI shows this as the note being played */
   stepSec?: number;
 };
@@ -138,6 +140,7 @@ class AudioScheduler {
         playSemitoneAt(evt.abs, startTimeSec, {
           duration: Math.max(0.2, evt.durSec),
           type: session.soundType,
+          dampAfterSec: evt.dampAfterSec,
         });
       } catch (error) {
         console.error('Failed to schedule note:', error);

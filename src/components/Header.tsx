@@ -1,13 +1,13 @@
 import React from 'react';
-import { Check, CircleHelp, Link2, SlidersHorizontal } from 'lucide-react';
+import { AudioLines, Check, CircleHelp, Link2, SlidersHorizontal } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { Picker } from '@/components/ui/select';
 import ScaleLegend from '@/components/guitar/ScaleLegend';
 import { SCALE_GROUP_OPTIONS, KEYS_CHROMATIC, keyLabel } from '@/components/controls/options';
-import { setFormState, useFormStore } from '@/store';
+import { setFormState, useFormStore, type FormState } from '@/store';
 import { stepKey } from '@/hooks/useKeyboardShortcuts';
 import { cn } from '@/lib/utils';
-import { scales, type ScaleName } from '@/constants';
+import { DEFAULTS, scales, type ScaleName } from '@/constants';
 import { getDiatonicChords } from '@/theory/chords';
 import { getScalePitchClasses } from '@/music';
 import { getDisplayTonic, formatNote } from '@/theory/spelling';
@@ -16,6 +16,42 @@ import { pretty } from '@/lib/notation';
 type HeaderProps = {
   onOpenSettings: () => void;
   onOpenHelp?: () => void;
+};
+
+type Exercise = {
+  value: string;
+  label: string;
+  settings: Pick<FormState, 'phraseMode' | 'phraseOctaves' | 'bpm' | 'soundType'>;
+};
+
+const snake = { phraseMode: 'snake', phraseOctaves: 4, bpm: 700 } as const;
+const PRESETS: Array<{ label: string; options: Exercise[] }> = [
+  {
+    label: 'E Blues · Snake · 4 octaves',
+    options: [
+      { value: 'marimba', label: 'Marimba · 700 bpm', settings: { ...snake, soundType: 'marimba' } },
+      { value: 'ambient', label: 'Ambient marimba · 700 bpm', settings: { ...snake, soundType: 'marimba-ambient' } },
+    ],
+  },
+  {
+    label: 'E Blues · Full scale · 2 octaves',
+    options: [{
+      value: 'steel', label: 'Steel-string · 300 bpm',
+      settings: { phraseMode: 'full-scale', phraseOctaves: 2, bpm: 300, soundType: 'acoustic-steel' },
+    }],
+  },
+];
+
+// Load the whole exercise together, leaving volume, mute and display preferences alone.
+const loadPreset = (value: string) => {
+  const preset = PRESETS.flatMap((group) => group.options).find((option) => option.value === value);
+  if (!preset) throw new Error(`Unknown exercise preset: ${value}`);
+  setFormState({
+    tuningName: DEFAULTS.TUNING, strings: DEFAULTS.STRINGS, frets: DEFAULTS.FRETS, startOctave: 4,
+    tone: 'e', scale: 'blues', selectedPosition: null, selectedChordDegree: null,
+    phraseDescend: true, phraseLoop: false, swing: false, reverb: 'normal',
+    ...preset.settings,
+  });
 };
 
 // A scale without diatonic chords drops the chord selection, rather than
@@ -72,7 +108,21 @@ const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenHelp }) => {
         <span className="type-wide text-sm font-semibold tracking-tight text-ink">
           Guitar Scale Finder
         </span>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
+          <Picker
+            value=""
+            onValueChange={loadPreset}
+            groups={PRESETS}
+            aria-label="Presets"
+            title="Load an exercise in standard tuning"
+            placeholder={
+              <span className="flex items-center gap-2">
+                <AudioLines className="h-4 w-4" aria-hidden />
+                <span className="hidden md:inline">Presets</span>
+              </span>
+            }
+            className="h-8 w-auto border-0 bg-transparent px-2.5 text-ink-2 hover:bg-surface hover:text-ink max-md:[&>svg]:hidden"
+          />
           {onOpenHelp && (
             <button
               type="button"
@@ -102,7 +152,7 @@ const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenHelp }) => {
             className="inline-flex h-8 items-center gap-2 rounded-lg px-2.5 text-sm text-ink-2 transition-colors hover:bg-surface hover:text-ink"
             aria-label="Instrument and display settings"
           >
-            <span className="hidden sm:inline">
+            <span className="hidden md:inline">
               {tuningName} tuning, {strings} strings
             </span>
             <SlidersHorizontal className="h-4 w-4" aria-hidden />

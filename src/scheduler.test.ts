@@ -37,7 +37,7 @@ describe("AudioScheduler", () => {
 
     scheduler.startPhraseSession(
       events(
-        { abs: 0, startTimeSec: 10.0, durSec: 0.1, index: 0 },
+        { abs: 0, startTimeSec: 10.0, durSec: 0.1, index: 0, dampAfterSec: 0.1 },
         { abs: 2, startTimeSec: 10.1, durSec: 0.1, index: 1 },
         { abs: 4, startTimeSec: 10.2, durSec: 0.1, index: 2 }
       ),
@@ -49,6 +49,7 @@ describe("AudioScheduler", () => {
     expect(audio.playSemitoneAt).toHaveBeenNthCalledWith(1, 0, 10.0, {
       duration: 0.2,
       type: "sine",
+      dampAfterSec: 0.1,
     });
     expect(audio.playSemitoneAt).toHaveBeenNthCalledWith(2, 2, 10.1, {
       duration: 0.2,

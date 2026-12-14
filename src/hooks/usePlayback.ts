@@ -31,7 +31,7 @@ export type PlayNoteFn = (
 export const usePlayback = () => {
   const {
     scale, tone, phraseMode, arpShape, bpm, swing, phraseOctaves, phraseDescend,
-    phraseLoop, soundType, flashMode,
+    phraseLoop, soundType,
   } = useFormStore(useShallow((state) => ({
     scale: state.scale,
     tone: state.tone,
@@ -43,13 +43,14 @@ export const usePlayback = () => {
     phraseDescend: state.phraseDescend,
     phraseLoop: state.phraseLoop,
     soundType: state.soundType,
-    flashMode: state.flashMode,
   })));
 
   const playingTimersRef = useRef<Record<number, number>>({});
   // The phrase being played, so a note can cue the one after it. A ref, read
   // at call time like the flash settings, so playNote keeps its identity.
-  const phraseRef = useRef<{ events: PhraseEvent[]; loop: boolean }>({ events: [], loop: false });
+  const phraseRef = useRef<{ events: PhraseEvent[]; loop: boolean; inPosition: boolean }>({
+    events: [], loop: false, inPosition: false,
+  });
 
   // Everything that sounds or glows outside the phrase session itself
   const silenceOthers = useCallback(() => {
@@ -75,7 +76,8 @@ export const usePlayback = () => {
     const holdMs = event?.stepSec !== undefined ? Math.round(event.stepSec * 1000) : durationMs;
     const existing = playingTimersRef.current[absSemitone];
     if (existing) window.clearTimeout(existing);
-    if (event?.stringIndex !== undefined && event.fret !== undefined) {
+    const showFret = mode === "fret" || phraseRef.current.inPosition;
+    if (showFret && event?.stringIndex !== undefined && event.fret !== undefined) {
       // A fingered phrase or position practice: light up exactly the fret to play
       toneAnimationManager.flashAt(event.stringIndex, event.fret, flashMs, holdMs);
     } else if (at && mode === "fret") {
@@ -89,7 +91,7 @@ export const usePlayback = () => {
     if (event && showNextNote) {
       const { events, loop } = phraseRef.current;
       const next = events[event.index + 1] ?? (loop ? events[0] : undefined);
-      if (next?.stringIndex !== undefined && next.fret !== undefined) {
+      if (showFret && next?.stringIndex !== undefined && next.fret !== undefined) {
         toneAnimationManager.cueAt(next.stringIndex, next.fret, holdMs);
       } else if (next) {
         toneAnimationManager.cueTone(next.abs, holdMs);
@@ -118,11 +120,8 @@ export const usePlayback = () => {
   // Phrases are laid out on the neck that is actually on screen: they start at
   // the lowest tonic available and span no further than the top fret.
   const { lowest, highest, baseNotes, frets } = useFretboard();
-  // In "fret" mode the phrase is fingered, so each note lights one fret
-  const neck = useMemo(
-    () => (flashMode === "fret" ? { baseNotes, frets } : null),
-    [flashMode, baseNotes, frets]
-  );
+  // String damping follows the fingering even when flashing by pitch.
+  const neck = useMemo(() => ({ baseNotes, frets }), [baseNotes, frets]);
   const rootAbs = useMemo(() => getPhraseRootAbs(keyOffset, lowest), [keyOffset, lowest]);
   const playableOctaves = useMemo(
     () =>
@@ -166,8 +165,8 @@ export const usePlayback = () => {
 
   // A layout effect, so it's current before the player restarts on new events
   useLayoutEffect(() => {
-    phraseRef.current = { events, loop: phraseLoop };
-  }, [events, phraseLoop]);
+    phraseRef.current = { events, loop: phraseLoop, inPosition: path !== null };
+  }, [events, phraseLoop, path]);
 
   const { isPlaying, onTogglePlay, stop } = usePhrasePlayer({
     events,

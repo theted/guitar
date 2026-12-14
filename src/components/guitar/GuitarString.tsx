@@ -93,6 +93,7 @@ const StringFret: React.FC<StringFretProps> = React.memo(({ descriptor, stringIn
   }, [descriptor.actualNote, descriptor.fret, stringIndex]);
 
   const state = fretState(descriptor);
+  const label = dotText(descriptor, state, labelMode);
 
   return (
     <div
@@ -109,9 +110,8 @@ const StringFret: React.FC<StringFretProps> = React.memo(({ descriptor, stringIn
       className={descriptor.fret === 0 ? "fret fret-open" : "fret"}
       onClick={() => onClick(descriptor.actualNote, { stringIndex, fret: descriptor.fret })}
     >
-      <span className="fret-dot">{dotText(descriptor, state, labelMode)}</span>
-      {/* Tone-based animation overlay — primary highlighting system */}
-      <span className="tone-overlay" />
+      <span className="fret-dot">{label}</span>
+      <span className="tone-overlay" data-label={label} aria-hidden />
       {/* The ring that marks this fret as the next note */}
       <span className="tone-cue" />
     </div>
@@ -178,6 +178,9 @@ const GuitarString: React.FC<Props> = React.memo(({
   });
 
   const handleFretClick = useFretClick({ soundType, onPlayNote });
+  const registerString = useCallback((node: HTMLSpanElement | null) => {
+    if (node) return toneAnimationManager.registerString(node, stringIndex);
+  }, [stringIndex]);
 
   // 0 = lowest string. Bass strings are heavier and bronze-wound.
   const t = stringCount > 1 ? stringIndex / (stringCount - 1) : 1;
@@ -204,6 +207,11 @@ const GuitarString: React.FC<Props> = React.memo(({
           tabStop={tabStopFret === descriptor.fret}
         />
       ))}
+      <span ref={registerString} className="string-vibration" aria-hidden>
+        <svg viewBox="0 0 100 12" preserveAspectRatio="none" width="100%" height="100%">
+          <path d="M0 6 Q50 -5 100 6" fill="none" vectorEffect="non-scaling-stroke" />
+        </svg>
+      </span>
     </div>
   );
 });

@@ -55,6 +55,25 @@ describe('renderPluck', () => {
     expect(fade(high)).toBeLessThan(fade(low));
   });
 
+  it.each([82.41, 110, 329.63, 1318.51])('keeps a clear fundamental through different pick attacks at %s Hz', (hz) => {
+    // Measure just the played pitch, not the broadband energy of the pick.
+    const levels = Array.from({ length: 12 }, (_, seed) => {
+      const samples = renderPluck(RATE, hz, GUITAR, seeded(seed + 1));
+      const start = RATE * 0.05;
+      const count = RATE * 0.15;
+      let real = 0;
+      let imaginary = 0;
+      for (let i = start; i < start + count; i += 1) {
+        const phase = 2 * Math.PI * i * hz / RATE;
+        real += samples[i] * Math.cos(phase);
+        imaginary += samples[i] * Math.sin(phase);
+      }
+      return 20 * Math.log10(2 * Math.hypot(real, imaginary) / count);
+    });
+    expect(Math.min(...levels)).toBeGreaterThan(-24);
+    expect(Math.max(...levels) - Math.min(...levels)).toBeLessThan(6);
+  });
+
   it('is normalised and finite', () => {
     const samples = renderPluck(RATE, 146.83, GUITAR, seeded());
     expect(samples).toHaveLength(RATE * 1.5);

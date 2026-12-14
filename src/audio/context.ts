@@ -38,6 +38,25 @@ export const getAudioContext = (): AudioContext => {
   return audioCtx;
 };
 
+// A strum can sum well above full scale. Leave ordinary notes linear and
+// round just the peaks, without the lookahead latency of a compressor.
+const connectOutput = (ctx: AudioContext, master: GainNode) => {
+  const headroom = ctx.createGain();
+  headroom.gain.value = 0.25;
+  const ceiling = ctx.createWaveShaper();
+  const curve = new Float32Array(4097);
+  for (let i = 0; i < curve.length; i += 1) {
+    // WaveShaper clips its input to ±1; undo the 4:1 attenuation here.
+    const x = 4 * (2 * i / (curve.length - 1) - 1);
+    const over = Math.abs(x) - 0.75;
+    curve[i] = over <= 0 ? x : Math.sign(x) * (0.75 + 0.24 * Math.tanh(over / 0.24));
+  }
+  ceiling.curve = curve;
+  master.connect(headroom);
+  headroom.connect(ceiling);
+  ceiling.connect(ctx.destination);
+};
+
 /**
  * The bus every voice connects to. Routing through one gain node means volume
  * changes apply to notes that are already sounding, and cost nothing per note.
@@ -47,7 +66,7 @@ export const getMasterBus = (): GainNode => {
   if (!masterGain) {
     masterGain = ctx.createGain();
     masterGain.gain.value = masterVolume;
-    masterGain.connect(ctx.destination);
+    connectOutput(ctx, masterGain);
   }
   return masterGain;
 };

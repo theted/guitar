@@ -28,7 +28,7 @@ interface UsePhraseEventsArgs {
   path?: PositionNote[] | null;
   /**
    * The neck to finger the phrase on. When set, every event carries the fret
-   * it's played on (see theory/fingering.ts), so playback lights that fret only.
+   * it's played on (see theory/fingering.ts), for damping and positional flashes.
    */
   neck?: { baseNotes: number[]; frets: number } | null;
   /**
@@ -113,6 +113,24 @@ export const usePhraseEvents = ({
 
       currentTime += durationSeconds;
     });
+
+    // On a real neck a note can ring across string changes, but only up
+    // to the next pick on its own string, including across a loop seam.
+    const nextPick = new Map<number, number>();
+    for (let i = generated.length - 1; i >= 0; i -= 1) {
+      const event = generated[i];
+      if (event.stringIndex === undefined) continue;
+      const next = nextPick.get(event.stringIndex);
+      if (next !== undefined) event.dampAfterSec = next - event.startTimeSec;
+      nextPick.set(event.stringIndex, event.startTimeSec);
+    }
+    if (loop) {
+      for (const event of generated) {
+        if (event.stringIndex === undefined || event.dampAfterSec !== undefined) continue;
+        const first = nextPick.get(event.stringIndex);
+        if (first !== undefined) event.dampAfterSec = currentTime + first - event.startTimeSec;
+      }
+    }
 
     // One pass lasts until the next beat, not until the last note stops
     // ringing: notes sound a little past their step, and timing the loop to

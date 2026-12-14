@@ -1,4 +1,4 @@
-// Plucked strings by Karplus-Strong synthesis: a burst of noise circulating
+// Plucked strings by Karplus-Strong synthesis: a displaced string circulating
 // through a delay line one period long, losing a little treble and energy on
 // every pass, which is what a vibrating string does. Each note is rendered
 // once into a buffer and cached, so playing it costs one buffer source.
@@ -38,8 +38,8 @@ export const renderPluck = (
   // The loop filter delays by `damping` samples; the delay line makes up the rest
   const delay = Math.max(1.01, period - damping);
 
-  // Excitation: one period of noise, low-passed for brightness, with a comb
-  // notch at the pick position (a string can't move where it's plucked from)
+  // The string is pulled into a triangle at the pick. Its travelling wave
+  // gives every attack a pitched core; noise alone can cancel the fundamental.
   const burst = Math.max(2, Math.round(period));
   const excitation = new Float32Array(burst);
   const smoothing = 0.08 + 0.92 * config.brightness;
@@ -48,23 +48,34 @@ export const renderPluck = (
     lowpassed += smoothing * (random() * 2 - 1 - lowpassed);
     excitation[i] = lowpassed;
   }
-  const pick = Math.round(config.pickPosition * burst);
-  if (pick > 0) {
-    for (let i = burst - 1; i >= pick; i -= 1) excitation[i] -= excitation[i - pick];
-  }
+  const pick = Math.max(1, Math.round(config.pickPosition * burst));
+  const noise = 0.16 + 0.34 * config.brightness;
   let mean = 0;
-  for (let i = 0; i < burst; i += 1) mean += excitation[i];
+  for (let i = burst - 1; i >= 0; i -= 1) {
+    const displacement = i < pick ? i / pick : (burst - i) / (burst - pick);
+    // A comb notch gives the pick noise the same position as the string.
+    const scrape = excitation[i] - (i >= pick ? excitation[i - pick] : 0);
+    excitation[i] = displacement + noise * scrape;
+    mean += excitation[i];
+  }
   mean /= burst;
   for (let i = 0; i < burst; i += 1) excitation[i] -= mean;
 
-  // Energy lost per trip round the string, set by the decay time
-  const loss = Math.pow(10, -3 / (decayTime(frequency, config.sustain) * frequency));
+  // Both the damping and the fractional delay are two-tap filters. Account
+  // for their loss at the fundamental so high frets don't die prematurely.
+  const omega = 2 * Math.PI / period;
+  const response = (mix: number) => Math.sqrt(1 - 2 * mix * (1 - mix) * (1 - Math.cos(omega)));
+  const target = Math.pow(10, -3 / (decayTime(frequency, config.sustain) * frequency));
+  const loss = Math.min(1, target / (response(damping) * response(delay % 1)));
 
   const at = (position: number): number => {
     const index = Math.floor(position);
-    if (index < 0) return 0;
+    // The first sample also contributes just before zero. Dropping its
+    // fractional part leaves a DC offset in the nearly lossless loop.
+    if (index < -1) return 0;
     const fraction = position - index;
-    return out[index] * (1 - fraction) + (index + 1 < length ? out[index + 1] : 0) * fraction;
+    if (index === -1) return out[0] * fraction;
+    return out[index] * (1 - fraction) + out[index + 1] * fraction;
   };
 
   let peak = 0;

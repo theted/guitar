@@ -19,7 +19,7 @@ export { REVERB_LEVELS, type ReverbSetting } from "./effects";
 export const playSemitoneAt = (
   semitoneFromE0: number,
   startAtTime: number,
-  opts?: { duration?: number; type?: SoundType },
+  opts?: { duration?: number; type?: SoundType; dampAfterSec?: number },
 ): void => {
   const ctx = getAudioContext();
   const duration = opts?.duration ?? 1.2;
@@ -33,5 +33,5 @@ export const playSemitoneAt = (
     return;
   }
 
-  synthesizeSound(ctx, semitoneFromE0, frequency, startAtTime, duration, config, soundType);
+  synthesizeSound(ctx, semitoneFromE0, frequency, startAtTime, duration, config, soundType, opts?.dampAfterSec);
 };

@@ -208,11 +208,12 @@ describe('usePlayback next-note cue', () => {
     expect(cueStep).not.toHaveBeenCalled();
   });
 
-  it('cues by pitch when notes are not fingered', () => {
+  it('cues by pitch without changing string damping in all-octaves mode', () => {
     setFormState({ flashMode: 'all' });
     const { cueAt, cueTone } = spies();
     const { result } = renderHook(() => usePlayback());
     const [first, second] = result.current.events;
+    expect(first.dampAfterSec).toBeCloseTo(0.2);
     act(() => result.current.playNote(first.abs, 240, first));
     expect(cueTone).toHaveBeenCalledWith(second.abs, 200);
     expect(cueAt).not.toHaveBeenCalled();

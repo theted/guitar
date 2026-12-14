@@ -27,7 +27,10 @@ Guitar Scale Finder is a React-based educational tool that helps guitarists visu
   - Arpeggios — chord arpeggio, triads, sevenths, sweep, neo-classical
   - Technique — alternate picking, pedal tone, sequences, skip patterns
   - Metal — power chords, djent palm mutes, polyrhythms, breakdowns, tremolo, legato
-- A phrase strip showing the notes about to be played, following along as they sound
+- **Presets** in the header recalls E Blues in standard tuning: the four-octave Snake
+  at 700 bpm with Marimba or Ambient marimba, or the two-octave steel-string run at 300 bpm.
+  Volume, mute and display preferences are preserved.
+- A phrase strip showing the notes and their pitch contour, following along as they sound
 - Phrases are fingered like a player would: they start at the nut, and only the fret being played lights up
   (or light the pitch everywhere, or every octave, if you prefer)
 - Phrases are laid out on the neck you're looking at — they start at the lowest
@@ -38,7 +41,7 @@ Guitar Scale Finder is a React-based educational tool that helps guitarists visu
 - 28 tuning presets: standard, drop, open, DADGAD, extended range, bass
 - 1–12 strings, 1–36 frets
 - Low string at top or bottom, and a left-handed (mirrored) neck
-- 19 sounds, led by plucked-string guitars and basses (physically modelled, at
+- 20 sounds, led by plucked-string guitars and basses (physically modelled, at
   real pitch): steel-string acoustic, nylon classical, clean and overdriven
   electric, palm-muted, fingerstyle and picked bass, plus keys, orchestral
   and synth voices
@@ -51,6 +54,9 @@ Guitar Scale Finder is a React-based educational tool that helps guitarists visu
 - A true-to-life neck: rosewood board, inlays, wound bass strings, frets that narrow towards the body
 - Light and dark themes following the system setting
 - Master volume with a one-click mute in the playback bar
+- Plucked phrases let strings ring until picked again, with a soft peak ceiling for loud chords
+- Ambient marimba pairs a soft mallet strike with a long stereo hall. Adjust it with Room.
+- The played string vibrates from the finger towards the body unless motion is reduced
 - Note highlighting during playback, with an adjustable trail (100–4000 ms)
 - Hide the scale highlighting entirely to test yourself against a blank neck
 - Show the scale on the lowest string only, so each tone appears once

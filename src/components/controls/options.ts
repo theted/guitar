@@ -47,6 +47,7 @@ export const SOUND_GROUPS: Array<{ label: string; options: Array<{ value: SoundT
     label: 'Keys & percussion',
     options: [
       { value: 'marimba', label: 'Marimba' },
+      { value: 'marimba-ambient', label: 'Ambient marimba' },
       { value: 'piano', label: 'Piano' },
       { value: 'organ', label: 'Organ' },
       { value: 'bells', label: 'Bells' },

@@ -148,13 +148,11 @@
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  background: var(--glow);
-  mix-blend-mode: multiply;
+  z-index: -1;
+  background: color-mix(in srgb, var(--glow) 25%, transparent);
+  box-shadow: inset 0 0 0 1px var(--glow);
   opacity: 0;
   contain: layout style paint;
-}
-@media (prefers-color-scheme: dark) {
-  .tone-overlay { mix-blend-mode: screen; }
 }
 /* The cue on the next note: a ring in the glow colour (see cueKeyframes) */
 .tone-cue {
@@ -266,6 +264,19 @@
   box-shadow: 0 1px 1px rgb(0 0 0 / 0.45);
   pointer-events: none;
 }
+.string-vibration {
+  position: absolute;
+  z-index: -1;
+  grid-column-end: -1;
+  inset-inline: 0;
+  top: 50%;
+  height: 12px;
+  translate: 0 -50%;
+  stroke: var(--glow);
+  stroke-width: max(2px, var(--gauge));
+  opacity: 0;
+  pointer-events: none;
+}
 
 /* One fret on one string: a click target the full height of the string lane */
 .fret {
@@ -285,13 +296,15 @@
   width: 2rem;
   height: 2rem;
   border-radius: 999px;
+  transition: transform 90ms ease-out;
+}
+.fret-dot, .fret > .tone-overlay {
   font-size: 0.78rem;
   font-weight: 650;
   line-height: 1;
   font-variation-settings: "wdth" 88;
   letter-spacing: -0.01em;
   white-space: nowrap;
-  transition: transform 90ms ease-out;
 }
 .fret[data-state="scale"] .fret-dot {
   background: var(--bone);
@@ -379,21 +392,25 @@
 .fret:hover .fret-dot { transform: scale(1.08); }
 .fret:active .fret-dot { transform: scale(0.94); }
 
-/* Flash: a glow the size of a dot, whether or not a dot is showing, with a
-   near-white centre so it reads on the wood and on any dot colour */
+/* The flash frames the label instead of washing it out. */
 .fret > .tone-overlay {
+  z-index: 1;
   inset: auto;
   width: 2.25rem;
   height: 2.25rem;
   border-radius: 999px;
-  mix-blend-mode: normal;
-  background: radial-gradient(
-    circle,
-    color-mix(in oklab, var(--glow) 40%, white) 0 42%,
-    color-mix(in srgb, var(--glow) 60%, transparent) 62%,
-    transparent 72%
-  );
-  box-shadow: 0 0 18px 6px color-mix(in srgb, var(--glow) 45%, transparent);
+  background: none;
+  box-shadow: inset 0 0 0 3px var(--glow), 0 0 14px 4px color-mix(in srgb, var(--glow) 60%, transparent);
+}
+/* Unmarked frets still name the note while it sounds. */
+.fret:is([data-state="off"], [data-state="muted"], [data-outside]) > .tone-overlay {
+  display: grid;
+  place-items: center;
+  background: color-mix(in oklab, var(--glow) 40%, white);
+  color: var(--bone-ink);
+}
+.fret:is([data-state="off"], [data-state="muted"], [data-outside]) > .tone-overlay::after {
+  content: attr(data-label);
 }
 /* Cue: a ring just outside the dot, edged dark so it reads on the wood and
    on a pale dot alike; it closes in from wider as the note comes up */

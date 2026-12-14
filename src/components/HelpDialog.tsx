@@ -205,6 +205,7 @@ const HelpDialog: React.FC<HelpDialogProps> = ({ open, onClose }) => {
             <Section id="help-play">
               <Terms items={[
                 ['Play', <>The round button at the bottom, or <Kbd>Space</Kbd>. <Kbd>Esc</Kbd> stops. A new key, pattern, tempo or sound carries on from the same step without stopping.</>],
+                ['Presets', <>In the header, load a complete E Blues exercise in standard tuning. Try the four-octave Snake with Marimba, or Ambient marimba for a softer attack and a long stereo reverb. Volume, mute and display settings stay yours.</>],
                 ['Pattern', <>{PATTERN_COUNT} ways through the scale, grouped as {and(PHRASE_MODE_GROUPS.map((g) => g.label))}. Each starts from the lowest tonic on the neck.</>],
                 ['Octaves', <>How far the pattern climbs. Spans that don't fit on the neck are greyed out.</>],
                 ['Descend, Loop, Swing', <>Come back down after going up; repeat until stopped; play the notes in long–short pairs.</>],
@@ -216,8 +217,8 @@ const HelpDialog: React.FC<HelpDialogProps> = ({ open, onClose }) => {
 
             <Section id="help-follow">
               <Terms items={[
-                ['Phrase strip', <>Above the controls: every note of the phrase in order. It lights the note playing, outlines the next one and scrolls along.</>],
-                ['On the neck', <>The note playing glows brightest, and the ones before it fade behind it as a trail. A ring closes in on the next note and lands as it plays, so you see where your hand goes next, and when.</>],
+                ['Phrase strip', <>Above the controls: every note in order, with bars that rise and fall with the pitch. Amber marks the tonic. The strip lights the note playing, outlines the next one and scrolls along.</>],
+                ['On the neck', <>The played fret glows and its string vibrates. Earlier notes fade behind it as a trail. A ring closes in on the next note and lands as it plays, so you see where your hand goes next, and when.</>],
               ]} />
               <P>What lights up, how long it glows and its colour ({GLOW_COLORS.length} to choose from, or any other) are in Settings.</P>
             </Section>

@@ -1,5 +1,5 @@
 import { activeVoices, voicesByNote, getMasterBus, getReverbLevel, MAX_POLYPHONY, type ActiveVoice } from "./context";
-import { VOICE_CLEANUP_EXTRA_MS } from "../constants";
+import { VOICE_CLEANUP_EXTRA_MS, VOICE_STOP_RAMP_SEC } from "../constants";
 import { createDistortion, createDelay, getSharedReverb, reverbRouting } from "./effects";
 import type { EnvelopeConfig, SoundConfig } from "./presets";
 import { getPluckBuffer } from "./pluck";
@@ -104,6 +104,7 @@ export const synthesizeSound = (
   config: SoundConfig,
   /** Identifies the preset, for caching rendered strings */
   soundKey = "custom",
+  dampAfterSec?: number,
 ): ActiveVoice => {
   // Voice stealing: the previous voice on this pitch fades out as the new one
   // starts (not when it's scheduled, up to a lookahead window earlier).
@@ -125,6 +126,13 @@ export const synthesizeSound = (
   // Everything passes through the master envelope, so the voice is silent
   // once it is: that, not the end of the step, is when the voice ends
   const masterTimes = envelopeTimes(startTime, duration, config.masterEnvelope);
+  if (config.pluck && dampAfterSec !== undefined) {
+    const dampAt = startTime + dampAfterSec;
+    // A fast run can re-pick during the pluck's flat decay stage.
+    masterTimes.decayEnd = Math.min(masterTimes.decayEnd, dampAt);
+    masterTimes.releaseStart = Math.min(masterTimes.releaseStart, dampAt);
+    masterTimes.end = Math.min(masterTimes.end, dampAt + VOICE_STOP_RAMP_SEC);
+  }
   const endTime = masterTimes.end;
   const master = createEnvelopeGain(ctx, config.masterEnvelope, masterTimes);
 

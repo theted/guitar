@@ -19,6 +19,18 @@ const renderEvents = (overrides: Partial<Parameters<typeof usePhraseEvents>[0]> 
   ).result.current;
 
 describe("usePhraseEvents timing", () => {
+  it("damps at the next pick on that string, across a string change and a swung loop seam", () => {
+    const path = [
+      { stringIndex: 0, fret: 3, abs: -21 },
+      { stringIndex: 1, fret: 0, abs: -19 },
+      { stringIndex: 1, fret: 2, abs: -17 },
+    ];
+    const times = (loop: boolean) => renderEvents({ path, stepMs: 150, swing: true, loop })
+      .events.map(({ dampAfterSec }) => dampAfterSec === undefined ? null : Math.round(dampAfterSec * 1000));
+    expect(times(false)).toEqual([600, 100, 200, null, null]);
+    expect(times(true)).toEqual([600, 100, 200, 300]);
+  });
+
   it("produces strictly increasing start times with positive durations", () => {
     const { events } = renderEvents();
     expect(events.length).toBeGreaterThan(0);

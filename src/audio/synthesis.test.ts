@@ -128,7 +128,7 @@ const fakeContext = ({ cancelAndHold = true } = {}) => {
     gainsInto: (target: unknown) => gains.filter((node) => node.outputs.has(target)),
     envelopeNodes,
     envelopes: () => envelopeNodes().map((node) => node.gain),
-    play: (sound: SoundType, start: number, duration: number, semitone = 0) =>
+    play: (sound: SoundType, start: number, duration: number, semitone = 0, dampAfterSec?: number) =>
       synthesizeSound(
         ctx as unknown as AudioContext,
         semitone,
@@ -137,6 +137,7 @@ const fakeContext = ({ cancelAndHold = true } = {}) => {
         duration,
         SOUND_PRESETS[sound],
         sound,
+        dampAfterSec,
       ),
   };
 };
@@ -265,6 +266,16 @@ describe('synthesizeSound', () => {
     const [source] = audio.sources;
     expect(last(master.events)).toEqual({ type: 'exponential', value: SILENT, time: expect.closeTo(0.72, 9) });
     expect(source.stopped).toBeCloseTo(0.72, 9);
+  });
+
+  it('releases a pluck at the next pick even on fast steps, without cutting other instruments', () => {
+    const audio = fakeContext();
+    audio.play('acoustic-steel', 1, 0.2, 0, 0.04);
+    audio.play('sine', 1, 0.2, 4, 0.04);
+    const [pluck] = audio.envelopes();
+    expect(pluck.events.at(-2)).toMatchObject({ type: 'set', time: 1.04 });
+    expect(audio.sources[0].stopped).toBeCloseTo(1.07);
+    expect(audio.sources[1].stopped).toBeCloseTo(1.408);
   });
 });
 

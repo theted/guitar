@@ -3,8 +3,7 @@ export const TONE_ANIMATION_DEFAULT_DURATION_MS = 1200;
 
 /**
  * Colours offered for a played note's glow; the first is the default. They
- * need some saturation: the legend and phrase steps tint by blending, and a
- * near-white glow would vanish on the light page.
+ * need some saturation: a near-white glow would vanish on the light page.
  */
 export const GLOW_COLORS = [
   { value: '#ffc94a', label: 'Gold' },

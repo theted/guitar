@@ -193,6 +193,25 @@ describe("flashKeyframes", () => {
 });
 
 describe("flash hold", () => {
+  it("vibrates just the fingered string, except with reduced motion", () => {
+    const fret = makeFret(-21);
+    toneAnimationManager.applyToneClass(fret, -21, { fret: { stringIndex: 0, fret: 3 } });
+    const string = document.createElement("span");
+    const unregister = toneAnimationManager.registerString(string, 0);
+    try {
+      toneAnimationManager.flashAt(0, 3, 500);
+      expect(animateMock.mock.contexts).toContain(string);
+      expect(string.style.gridColumnStart).toBe("4");
+      animateMock.mockClear();
+      toneAnimationManager.setReducedMotion(true);
+      toneAnimationManager.flashAt(0, 3, 500);
+      expect(animateMock.mock.contexts).toEqual([fret.querySelector(".tone-overlay")]);
+    } finally {
+      unregister();
+      toneAnimationManager.setReducedMotion(false);
+    }
+  });
+
   it("passes the step length through to the fret's animation", () => {
     const fret = document.createElement("div");
     fret.innerHTML = '<span class="tone-overlay"></span>';

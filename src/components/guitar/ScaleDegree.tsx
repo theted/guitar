@@ -36,7 +36,7 @@ const ScaleDegree: React.FC<ScaleDegreeProps> = React.memo(({
   return (
     <li
       ref={ref}
-      className="relative flex min-w-[2.6rem] flex-col items-center gap-1 rounded-md px-1.5 pb-2 pt-1"
+      className="relative isolate flex min-w-[2.6rem] flex-col items-center gap-1 rounded-md px-1.5 pb-2 pt-1"
       data-pc={abs % 12}
       title={interval ? `${label}: ${degree} (${interval})` : undefined}
     >
