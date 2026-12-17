@@ -2,7 +2,7 @@
 
 An interactive web application for visualizing and practicing guitar scales. Learn scales across different tunings, hear them played back with various instruments, and explore different musical patterns and phrases.
 
-![guitar scale finder](http://sundbergmedia.com/files/guitar.png)
+![Guitar Scale Finder playing A minor in standard tuning: position 4 boxed at frets 5–9, the sounding note glowing and the next one ringed](docs/screenshot.png)
 
 ## Overview
 
