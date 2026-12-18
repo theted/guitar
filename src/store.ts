@@ -119,6 +119,8 @@ const LEGACY_TUNING_NAMES: Record<string, TuningName> = {
   Nashville: 'Standard',
   'Baritone B': 'B Standard',
   'Baritone A': 'A Standard',
+  // v9: the 6-string "Russian" matched no real tuning; the real one has seven strings
+  Russian: 'Russian 7-String',
 };
 
 // v4 renamed the "once per tone" flag to say what it actually does
@@ -172,6 +174,7 @@ export const migrateFormState = (persisted: unknown): FormState => {
   const tuningName = state.tuningName as string;
   if (tuningName in LEGACY_TUNING_NAMES) {
     state.tuningName = LEGACY_TUNING_NAMES[tuningName];
+    if (tuningName === 'Russian') state.strings = tunings['Russian 7-String'].length;
   } else if (!(tuningName in tunings)) {
     state.tuningName = DEFAULTS.TUNING;
   }
@@ -236,7 +239,7 @@ export const useFormStore = create<FormState>()(
     }),
     {
       name: 'formState',
-      version: 8,
+      version: 9,
       migrate: (persisted) => migrateFormState(persisted),
       // Current-version state skips migrate, so validate it on the way in too
       merge: (persisted, current) => sanitizeFormState({ ...current, ...(persisted as Partial<FormState>) }),

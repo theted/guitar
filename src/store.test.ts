@@ -225,3 +225,22 @@ describe("fading what the phrase won't play", () => {
     expect(sanitizeFormState({ ...base, fadeUnplayed: "yes" as never }).fadeUnplayed).toBe(false);
   });
 });
+
+describe("the old Russian tuning", () => {
+  it("moves to Russian 7-String with seven strings", () => {
+    expect(migrateFormState({ tuningName: "Russian", strings: 6 })).toMatchObject({
+      tuningName: "Russian 7-String",
+      strings: 7,
+    });
+  });
+
+  it("migrates from a version-8 save, and keeps a stored octave valid for DEAD", async () => {
+    const { useFormStore } = await import("./store");
+    const stored = { ...migrateFormState({}), tuningName: "Russian", strings: 6 };
+    localStorage.setItem("formState", JSON.stringify({ state: stored, version: 8 }));
+    await useFormStore.persist.rehydrate();
+    expect(useFormStore.getState().tuningName).toBe("Russian 7-String");
+    localStorage.removeItem("formState");
+    expect(migrateFormState({ tuningName: "DEAD", startOctave: 4 })).toMatchObject({ tuningName: "DEAD", startOctave: 4 });
+  });
+});
