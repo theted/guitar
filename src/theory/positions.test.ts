@@ -196,11 +196,11 @@ describe("getStringBaseNotes — every tuning at real pitch", () => {
     "Bass Drop C": "C1 G1 C2 F2",
     "All Fourths": "E2 A2 D3 G3 C4 F4",
     "New Standard": "C2 G2 D3 A3 E4 G4",
-    Russian: "D2 G2 B2 E3 A3 D4",
+    "Russian 7-String": "D2 G2 B2 D3 G3 B3 D4",
     // Six unison-class strings can only be stacked an octave apart under the
     // strictly-ascending contract, so this one spans five octaves
     Ostrich: "D-1 D0 D1 D2 D3 D4",
-    DEAD: "D3 E3 A3 D4",
+    DEAD: "D1 E1 A1 D2",
   };
 
   it("covers every tuning in the catalog", () => {

@@ -40,12 +40,52 @@ export const tunings = {
   // Experimental/Alternative
   "All Fourths": ["e", "a", "d", "g", "c", "f"],
   "New Standard": ["c", "g", "d", "a", "e", "g"],
-  Russian: ["d", "g", "b", "e", "a", "d"],
   Ostrich: ["d", "d", "d", "d", "d", "d"],
+
+  // The Russian guitar: seven strings in open G (low to high)
+  "Russian 7-String": ["d", "g", "b", "d", "g", "b", "d"],
+
+  // A bass tuning that happens not to carry "Bass" in its name
   DEAD: ["d", "e", "a", "d"],
 } as const;
 
 export type TuningName = keyof typeof tunings;
+
+export type Instrument = "guitar" | "bass";
+
+// Which instrument a tuning is for. Typed against the catalog, so adding a
+// tuning without classifying it is a compile error (and a bass tuning cannot
+// silently sound two octaves too high just because of how it is named).
+export const tuningInstrument: Record<TuningName, Instrument> = {
+  Standard: "guitar",
+  "Eb Standard": "guitar",
+  "D Standard": "guitar",
+  "C Standard": "guitar",
+  "B Standard": "guitar",
+  "A Standard": "guitar",
+  "Drop D": "guitar",
+  "Eb Drop D": "guitar",
+  "Drop C": "guitar",
+  "Drop B": "guitar",
+  "Drop A": "guitar",
+  "Open A": "guitar",
+  "Open C": "guitar",
+  "Open D": "guitar",
+  "Open E": "guitar",
+  "Open G": "guitar",
+  DADGAD: "guitar",
+  "7-String Standard": "guitar",
+  "7-String Drop A": "guitar",
+  "8-String": "guitar",
+  "Bass Standard": "bass",
+  "Bass Drop D": "bass",
+  "Bass Drop C": "bass",
+  "All Fourths": "guitar",
+  "New Standard": "guitar",
+  Ostrich: "guitar",
+  "Russian 7-String": "guitar",
+  DEAD: "bass",
+};
 
 // Display metadata for the tuning picker (same shape as PHRASE_MODE_GROUPS).
 // Every tuning in the catalog must appear exactly once.
@@ -67,20 +107,20 @@ export const TUNING_GROUPS: ReadonlyArray<{
   },
   {
     label: "Extended range",
-    tunings: ["7-String Standard", "7-String Drop A", "8-String"],
+    tunings: ["7-String Standard", "7-String Drop A", "Russian 7-String", "8-String"],
   },
   {
     label: "Bass",
-    tunings: ["Bass Standard", "Bass Drop D", "Bass Drop C"],
+    tunings: ["Bass Standard", "Bass Drop D", "Bass Drop C", "DEAD"],
   },
   {
     label: "Other",
-    tunings: ["DADGAD", "All Fourths", "New Standard", "Russian", "Ostrich", "DEAD"],
+    tunings: ["DADGAD", "All Fourths", "New Standard", "Ostrich"],
   },
 ];
 
-/** Bass tunings sound an octave below guitar */
-export const isBassTuning = (name: TuningName): boolean => name.startsWith("Bass");
+/** Bass tunings sound two octaves below guitar */
+export const isBassTuning = (name: TuningName): boolean => tuningInstrument[name] === "bass";
 
 /** The octave that puts a tuning at its instrument's real pitch */
 export const concertOctave = (name: TuningName): number => (isBassTuning(name) ? 2 : 4);
