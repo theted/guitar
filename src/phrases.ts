@@ -88,7 +88,14 @@ const modeBuilders: Record<PhraseMode, (span: Span) => Phrase> = {
 
   // Overlapping groups of three: 1-2-3, 2-3-4, 3-4-5 …
   'snake': (span) => (span.n >= 3 ? ascending(span, [0, 1, 2]) : run(span)),
-  'motif-1232': (span) => (span.n >= 3 ? ascending(span, [0, 1, 2]) : run(span)),
+
+  // The 1-2-3-2 figure as groups of four, climbing a degree at a time:
+  // 1-2-3-2, 2-3-4-3, 3-4-5-4 … (the last group falls back a step, so the top
+  // tonic is added to land on it like the other interval patterns)
+  'motif-1232': (span) =>
+    span.n >= 3
+      ? { notes: [...sequence(span, [0, 1, 2, 1]), span.at(span.top)], turn: 'mirror' }
+      : run(span),
 
   // A fixed motif on the lower five degrees, repeated an octave up
   'snake-complex': (span) =>

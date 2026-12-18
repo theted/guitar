@@ -75,9 +75,13 @@ describe('phrase builder', () => {
     expect(seq.slice(0, expected.length)).toEqual(expected);
   });
 
-  it('motif-1232 produces same output as snake', () => {
+  it('motif-1232 plays 1-2-3-2, 2-3-4-3, 3-4-5-4 and differs from snake and sequence-asc', () => {
     const pcs = majorPcs();
-    expect(buildRelSequence(pcs, 'motif-1232', 1)).toEqual(buildRelSequence(pcs, 'snake', 1));
+    const seq = buildRelSequence(pcs, 'motif-1232', 1);
+    const expected = [1, 2, 3, 2, 2, 3, 4, 3, 3, 4, 5, 4].map((d) => pcs[d - 1]);
+    expect(seq.slice(0, expected.length)).toEqual(expected);
+    expect(seq).not.toEqual(buildRelSequence(pcs, 'snake', 1));
+    expect(seq).not.toEqual(buildRelSequence(pcs, 'sequence-asc', 1));
   });
 
   it('alternate-picking ascends then descends', () => {

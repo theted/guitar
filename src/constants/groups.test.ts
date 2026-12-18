@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { scales, SCALE_GROUPS } from "./scales";
-import { tunings, TUNING_GROUPS } from "./tunings";
+import { tunings, TUNING_GROUPS, tuningInstrument, isBassTuning } from "./tunings";
 
 // The pickers render only what the group metadata lists, so a catalog entry
 // missing from its groups would be unselectable (and a stale entry would crash
@@ -26,5 +26,20 @@ describe("concert pitch", () => {
     expect(concertOctave("7-String Standard")).toBe(4);
     expect(concertOctave("Bass Standard")).toBe(2);
     expect(concertOctave("Bass Drop D")).toBe(2);
+  });
+
+  it("classifies bass tunings by data, not by name", async () => {
+    const { concertOctave } = await import("./tunings");
+    expect(isBassTuning("DEAD")).toBe(true);
+    expect(concertOctave("DEAD")).toBe(2);
+    expect(isBassTuning("Russian 7-String")).toBe(false);
+  });
+
+  it("keeps the Bass picker group and the bass classification in step", () => {
+    const bassGroup = TUNING_GROUPS.find((g) => g.label === "Bass")!.tunings;
+    const classified = (Object.keys(tunings) as (keyof typeof tunings)[]).filter(
+      (name) => tuningInstrument[name] === "bass",
+    );
+    expect([...bassGroup].sort()).toEqual([...classified].sort());
   });
 });
