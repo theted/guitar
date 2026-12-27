@@ -22,9 +22,9 @@ type PickerProps = {
 
 const TRIGGER: Record<NonNullable<PickerProps["variant"]>, string> = {
   field:
-    "h-9 w-full gap-2 rounded-lg border border-line bg-raised px-3 text-sm text-ink hover:border-ink-3 data-[state=open]:border-ink",
+    "h-10 w-full gap-2 rounded-lg border border-line bg-raised px-3 text-sm font-medium text-ink hover:border-ink-3 data-[state=open]:border-ink",
   title:
-    "type-title -mx-1 gap-2 rounded-lg px-1 text-left text-[clamp(2rem,4.6vw,3.4rem)] text-ink hover:bg-surface data-[state=open]:bg-surface",
+    "type-title -mx-1 gap-2 rounded-lg px-1 text-left text-[clamp(2.1rem,4.6vw,3.6rem)] text-ink hover:bg-surface data-[state=open]:bg-surface",
 };
 
 const ICON: Record<NonNullable<PickerProps["variant"]>, string> = {
@@ -33,7 +33,7 @@ const ICON: Record<NonNullable<PickerProps["variant"]>, string> = {
 };
 
 // The one select used across the app: Radix for keyboard and screen-reader
-// behaviour, styled from the page tokens so it works inside `.inverse` too.
+// behaviour, styled from the page tokens so it works inside `.guard` too.
 export const Picker: React.FC<PickerProps> = ({
   value,
   onValueChange,
@@ -55,7 +55,8 @@ export const Picker: React.FC<PickerProps> = ({
         className
       )}
     >
-      <span className="truncate">
+      {/* The title's tight lines would clip a g or y without the room below */}
+      <span className={cn("truncate", variant === "title" && "-mb-[0.2em] pb-[0.2em]")}>
         <SelectPrimitive.Value />
       </span>
       <SelectPrimitive.Icon asChild>

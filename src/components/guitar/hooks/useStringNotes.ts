@@ -2,6 +2,8 @@ import { useMemo } from "react";
 import { getScalePitchClasses, keyToOffset } from "@/music";
 import { relativeTo } from "@/theory/pitch";
 import { getSpellingMap, formatNoteWithOctave, getDegreeNames } from "@/theory/spelling";
+import { noteRoles, type NoteRole } from "@/theory/roles";
+import { fingersOnString, type Finger } from "@/theory/fingering";
 import type { SelectedChord } from "./useSelectedChord";
 import type { PlayedOn } from "../phraseCoverage";
 import { scales } from "@/constants";
@@ -25,6 +27,8 @@ type UseStringNotesArgs = {
   chord?: SelectedChord | null;
   /** Frets of the active practice position on this string, null when off */
   positionFrets?: Set<number> | null;
+  /** The first fret of that position: where the index finger sits */
+  positionLowFret?: number;
   /** Frets the phrase plays on this string and which way, null when not fading */
   playedFrets?: ReadonlyMap<number, PlayedOn> | null;
 };
@@ -46,8 +50,13 @@ type FretDescriptor = {
   isChordRoot: boolean;
   /** The note named from the chord's root (R, ♭3, 9 …); null with no chord or outside the scale */
   chordLabel: string | null;
+  /** Which coloured note this is (root, 3rd, 5th, 7th), counted from the chord's
+   * root while one is selected; null for the rest of the scale and outside it */
+  role: NoteRole | null;
   /** null when no position is selected; otherwise membership in the box */
   inPosition: boolean | null;
+  /** The finger that frets this note in the selected position; null outside it */
+  finger: Finger | null;
   /** Which way through the phrase this fret is played, "none" if never; null when not fading */
   played: PlayedOn | "none" | null;
 };
@@ -63,6 +72,7 @@ export const useStringNotes = ({
   isLowest,
   chord = null,
   positionFrets = null,
+  positionLowFret = 0,
   playedFrets = null,
 }: UseStringNotesArgs): FretDescriptor[] => {
   return useMemo(() => {
@@ -71,6 +81,15 @@ export const useStringNotes = ({
     const keyOffset = keyToOffset(keyy);
     const spellingMap = getSpellingMap(keyy, pitchClasses);
     const names = getDegreeNames(keyy, pitchClasses);
+
+    // Named from the chord's root while one is selected, so its own root, 3rd,
+    // 5th and 7th carry the colours
+    const roleNames = chord ? pitchClasses.map((pc) => chord.labels.get(pc) ?? "") : names;
+    const roles = noteRoles(roleNames);
+
+    const boxFrets = positionFrets ? [...positionFrets].sort((a, b) => a - b) : [];
+    const boxFingers = fingersOnString(boxFrets, positionLowFret);
+    const fingers = new Map(boxFrets.map((fret, index) => [fret, boxFingers[index]]));
 
     const chordPcs = chord ? new Set<number>(chord.tones) : null;
 
@@ -87,6 +106,8 @@ export const useStringNotes = ({
       const chordTone = chordPcs ? chordPcs.has(relativePc) : null;
       const isChordRoot = chord != null && relativePc === chord.root;
       const chordLabel = chord?.labels.get(relativePc) ?? null;
+      const role = degree != null ? roles[degree - 1] : null;
+      const finger = fingers.get(fret) ?? null;
       const inPosition = positionFrets ? positionFrets.has(fret) : null;
       const played = playedFrets ? playedFrets.get(fret) ?? "none" : null;
 
@@ -103,13 +124,15 @@ export const useStringNotes = ({
         chordTone,
         isChordRoot,
         chordLabel,
+        role,
         inPosition,
+        finger,
         played,
       });
     }
 
     return descriptors;
-  }, [note, frets, scale, keyy, scaleMap, highlightEnabled, lowestStringOnly, isLowest, chord, positionFrets, playedFrets]);
+  }, [note, frets, scale, keyy, scaleMap, highlightEnabled, lowestStringOnly, isLowest, chord, positionFrets, positionLowFret, playedFrets]);
 };
 
 export type { FretDescriptor };

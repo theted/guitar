@@ -5,6 +5,7 @@ import { scales as baseScales, type ScaleName } from "@/constants";
 import { toneAnimationManager } from "@/lib/tone-animation";
 import { pretty } from "@/lib/notation";
 import { intervalName } from "@/theory/intervals";
+import { gaugePx, isWound } from "./geometry";
 import type { FretLocation } from "@/theory/fingering";
 import type { LabelMode } from "@/store";
 import { useStringNotes, type FretDescriptor } from "./hooks/useStringNotes";
@@ -53,6 +54,7 @@ const dotText = (d: FretDescriptor, state: FretState, labelMode: LabelMode): str
   // Without a selected chord, chord labels fall back to the scale's degrees
   if (labelMode === "chord") return d.chordLabel ?? d.degreeName ?? "";
   if (labelMode === "degree") return d.degreeName ?? "";
+  if (labelMode === "finger") return d.finger === null ? "" : String(d.finger);
   return intervalName(d.relativePc);
 };
 
@@ -100,6 +102,7 @@ const StringFret: React.FC<StringFretProps> = React.memo(({ descriptor, stringIn
       ref={ref}
       data-abs={descriptor.actualNote}
       data-state={state}
+      data-role={state === "off" ? undefined : descriptor.role ?? undefined}
       data-outside={descriptor.inPosition === false ? "" : undefined}
       data-played={descriptor.played ?? undefined}
       data-string={stringIndex}
@@ -111,12 +114,14 @@ const StringFret: React.FC<StringFretProps> = React.memo(({ descriptor, stringIn
       className={descriptor.fret === 0 ? "fret fret-open" : "fret"}
       onClick={() => onClick(descriptor.actualNote, { stringIndex, fret: descriptor.fret })}
     >
-      {/* The left-handed neck is right-to-left, which would write B♭ as ♭B */}
-      <span className="fret-dot" dir="ltr">{dotText(descriptor, state, labelMode)}</span>
+      <span className="fret-dot" />
       {/* Tone-based animation overlay — primary highlighting system */}
       <span className="tone-overlay" />
       {/* The ring that marks this fret as the next note */}
       <span className="tone-cue" />
+      {/* On top, so it can be read while the note is lit. Left to right by
+          itself: the left-handed neck isn't, which would write B♭ as ♭B */}
+      <span className="fret-label" dir="ltr">{dotText(descriptor, state, labelMode)}</span>
     </div>
   );
 });
@@ -124,8 +129,6 @@ const StringFret: React.FC<StringFretProps> = React.memo(({ descriptor, stringIn
 type Props = {
   /** Low-based string index (0 = lowest string) */
   stringIndex: number;
-  /** Total strings, for the gauge */
-  stringCount?: number;
   note: number;
   frets: number;
   /** Grid columns shared with the board, see geometry.ts */
@@ -143,6 +146,8 @@ type Props = {
   chord?: SelectedChord | null;
   /** Frets of the active practice position on this string, null when off */
   positionFrets?: Set<number> | null;
+  /** The first fret of that position */
+  positionLowFret?: number;
   /** Frets the phrase plays on this string and which way, null when not fading */
   playedFrets?: ReadonlyMap<number, PlayedOn> | null;
   /** The fret on this string that holds the neck's tab stop, if any */
@@ -152,7 +157,6 @@ type Props = {
 
 const GuitarString: React.FC<Props> = React.memo(({
   stringIndex,
-  stringCount = 6,
   note,
   frets,
   columns,
@@ -166,6 +170,7 @@ const GuitarString: React.FC<Props> = React.memo(({
   soundType = "marimba",
   chord = null,
   positionFrets = null,
+  positionLowFret,
   playedFrets = null,
   tabStopFret = null,
   onPlayNote,
@@ -181,26 +186,34 @@ const GuitarString: React.FC<Props> = React.memo(({
     isLowest,
     chord,
     positionFrets,
+    positionLowFret,
     playedFrets,
   });
 
   const handleFretClick = useFretClick({ soundType, onPlayNote });
 
-  // 0 = lowest string. Bass strings are heavier and bronze-wound.
-  const t = stringCount > 1 ? stringIndex / (stringCount - 1) : 1;
-  const style = {
-    gridTemplateColumns: columns ?? `repeat(${frets + 1}, minmax(44px, 1fr))`,
-    "--gauge": `${(1 + 2.4 * (1 - t)).toFixed(2)}px`,
-    "--string-color": t < 0.5 ? "var(--string-wound)" : "var(--string-plain)",
-  } as React.CSSProperties;
+  const gridTemplateColumns = columns ?? `repeat(${frets + 1}, minmax(44px, 1fr))`;
+  const style = { gridTemplateColumns, "--gauge": `${gaugePx(note)}px` } as React.CSSProperties;
+
+  // Playback sets the string moving through the animation registry, like the frets
+  const waveRef = React.useRef<HTMLSpanElement | null>(null);
+  React.useEffect(() => {
+    toneAnimationManager.registerString(stringIndex, waveRef.current);
+    return () => { toneAnimationManager.registerString(stringIndex, null); };
+  }, [stringIndex]);
 
   return (
     <div
       className="neck-string"
       style={style}
+      data-wound={isWound(note) ? "" : undefined}
       role="row"
       aria-label={`${pretty(fretDescriptors[0]?.label ?? "")} string`}
     >
+      <span className="string-line" aria-hidden />
+      <span className="string-motion" style={{ gridTemplateColumns }} aria-hidden>
+        <span ref={waveRef} className="string-wave" />
+      </span>
       {fretDescriptors.map((descriptor) => (
         <StringFret
           key={descriptor.fret}

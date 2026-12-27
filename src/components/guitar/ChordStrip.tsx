@@ -64,7 +64,7 @@ const ChordStrip: React.FC<Props> = ({ onStrumChord }) => {
         onChange={(value) => setFormState({ chordSevenths: value === 'sevenths' })}
         options={SIZE_OPTIONS}
       />
-      <div className="flex flex-wrap gap-1" role="group" aria-label="Diatonic chords">
+      <div className="strip" role="group" aria-label="Diatonic chords">
         {chords.map((chord) => {
           const active = selectedChordDegree === chord.degree;
           const { roman, name } = chordLabel(chord, sevenths);
@@ -76,16 +76,16 @@ const ChordStrip: React.FC<Props> = ({ onStrumChord }) => {
               onClick={() => pick(chord.degree)}
               title={formula(chord, sevenths, pcs)}
               className={cx(
-                'inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm transition-colors select-none',
+                'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm transition-colors select-none',
                 active
-                  ? 'bg-chord text-chord-ink'
+                  ? 'bg-ink text-bg'
                   : 'text-ink ring-1 ring-inset ring-line hover:bg-surface'
               )}
             >
-              <span className={cx('text-xs font-semibold', active ? 'text-chord-ink/80' : 'text-ink-3')}>
+              <span className={cx('text-xs font-semibold', active ? 'text-bg/75' : 'text-ink-3')}>
                 {roman}
               </span>{' '}
-              <span className="font-semibold">{pretty(name)}</span>
+              <span className="font-bold">{pretty(name)}</span>
             </button>
           );
         })}

@@ -4,7 +4,8 @@ import { ChevronUp, Minus, Pause, Play, Plus, Volume2, VolumeX, X } from 'lucide
 import { useShallow } from 'zustand/react/shallow';
 import { Picker } from '@/components/ui/select';
 import { Segmented } from '@/components/ui/segmented';
-import { Slider } from '@/components/ui/slider';
+import { Knob } from '@/components/ui/knob';
+import { LampSwitch } from '@/components/ui/lamp-switch';
 import { ARP_SHAPE_GROUPS, PATTERN_GROUPS, SOUND_GROUPS } from '@/components/controls/options';
 import { setFormState, useFormStore } from '@/store';
 import { useScalePositions } from '@/components/guitar/hooks/useScalePositions';
@@ -50,7 +51,7 @@ const PracticeChip: React.FC<{
   children: React.ReactNode;
 }> = ({ label, className, clearLabel, clearTitle, onClear, children }) => (
   <Control label={label} className={className}>
-    <div className="flex h-9 items-center justify-between gap-2 rounded-lg bg-surface pl-3 pr-1 ring-1 ring-inset ring-line">
+    <div className="flex h-10 items-center justify-between gap-2 rounded-lg bg-surface pl-3 pr-1 ring-1 ring-inset ring-line">
       <span className="truncate text-sm">{children}</span>
       <button
         type="button"
@@ -65,30 +66,13 @@ const PracticeChip: React.FC<{
   </Control>
 );
 
-const ToggleChip: React.FC<{ pressed: boolean; onClick: () => void; title: string; children: React.ReactNode }> = ({
-  pressed, onClick, title, children,
-}) => (
-  <button
-    type="button"
-    aria-pressed={pressed}
-    title={title}
-    onClick={onClick}
-    className={cx(
-      'h-9 rounded-lg px-3 text-sm font-medium transition-colors',
-      pressed ? 'bg-ink text-bg' : 'text-ink-2 ring-1 ring-inset ring-line hover:text-ink'
-    )}
-  >
-    {children}
-  </button>
-);
-
 const TempoStep: React.FC<{ label: string; onClick: () => void; children: React.ReactNode }> = ({ label, onClick, children }) => (
   <button
     type="button"
     onClick={onClick}
     aria-label={label}
     title={`${label} (${label === 'Faster' ? '↑' : '↓'})`}
-    className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-ink-2 transition-colors hover:bg-surface hover:text-ink"
+    className="grid h-10 w-8 shrink-0 place-items-center rounded-md text-ink-2 transition-colors hover:bg-surface hover:text-ink"
   >
     {children}
   </button>
@@ -126,34 +110,31 @@ const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events =
   const shapeTitle = ARP_SHAPES.find((shape) => shape.value === arpShape)?.title;
 
   return (
-    <div className="inverse border-t border-line pb-[env(safe-area-inset-bottom)]">
+    <div className="guard pt-1.5 pb-[env(safe-area-inset-bottom)]">
       {events.length > 0 && (
-        <div className="border-b border-line">
-          <div className="mx-auto max-w-[1680px] px-4 py-1.5 sm:px-6">
-            <PhraseStrip events={events} />
-          </div>
+        <div className="mx-auto max-w-[1680px] px-4 pt-1.5 sm:px-6">
+          <PhraseStrip events={events} />
         </div>
       )}
-      {/* Groups: what to play | how fast | how it sounds. The dividers only show
-          once everything fits on one row; wrapped, they'd start a line. */}
-      <div className="mx-auto flex max-w-[1680px] flex-wrap items-end gap-x-5 gap-y-3 px-4 py-3 sm:px-6">
+      {/* What to play, how fast, and how it sounds, left to right */}
+      <div className="mx-auto flex max-w-[1680px] flex-wrap items-end gap-x-4 gap-y-3 px-4 pt-2 pb-3 sm:px-6 min-[1360px]:gap-x-5">
         <button
           type="button"
           onClick={onTogglePlay}
-          className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-ink text-bg shadow-md transition-transform hover:scale-105 active:scale-95"
+          className="play-button"
           aria-label={isPlaying ? 'Pause' : 'Play'}
           title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
           aria-keyshortcuts="Space"
         >
           {isPlaying
-            ? <Pause className="h-5 w-5" fill="currentColor" />
-            : <Play className="ml-0.5 h-5 w-5" fill="currentColor" />}
+            ? <Pause className="h-6 w-6" fill="currentColor" />
+            : <Play className="ml-0.5 h-6 w-6" fill="currentColor" />}
         </button>
 
         {chord && (
           <PracticeChip
             label="Arpeggio"
-            className="w-44 grow sm:grow-0"
+            className="w-0 grow sm:w-40 sm:grow-0"
             onClear={() => setFormState({ selectedChordDegree: null })}
             clearLabel={activePosition ? 'Stop practising this chord and play the whole position' : 'Stop practising this chord and play patterns'}
             clearTitle={activePosition ? 'Back to the whole position' : 'Back to patterns'}
@@ -166,7 +147,7 @@ const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events =
         {activePosition && (
           <PracticeChip
             label={chord ? 'In position' : 'Practising'}
-            className="w-60 grow sm:grow-0"
+            className="w-0 grow sm:w-52 sm:grow-0"
             onClear={() => setFormState({ selectedPosition: null })}
             clearLabel={chord ? 'Play this chord over the whole neck' : 'Stop practising this position and play patterns'}
             clearTitle={chord ? 'Over the whole neck' : 'Back to patterns'}
@@ -177,7 +158,7 @@ const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events =
         )}
 
         {!chord && !activePosition && (
-          <Control label="Pattern" className="w-44 grow sm:grow-0">
+          <Control label="Pattern" className="w-0 grow sm:w-36 sm:grow-0 min-[1360px]:w-44">
             <Picker
               value={phraseMode}
               onValueChange={(v) => setFormState({ phraseMode: v as PhraseMode })}
@@ -188,7 +169,7 @@ const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events =
         )}
 
         {chord && !activePosition && (
-          <Control label="Shape" className={cx('w-40', more)}>
+          <Control label="Shape" className={cx('w-32', more)}>
             <Picker
               value={arpShape}
               onValueChange={(v) => setFormState({ arpShape: v as ArpShape })}
@@ -204,7 +185,7 @@ const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events =
           onClick={() => setExpanded((open) => !open)}
           aria-expanded={expanded}
           aria-controls="transport-more"
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-ink-2 ring-1 ring-inset ring-line sm:hidden"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-ink-2 ring-1 ring-inset ring-line sm:hidden"
           aria-label={expanded ? 'Fewer playback controls' : 'More playback controls'}
         >
           <ChevronUp className={cx('h-4 w-4 transition-transform', expanded && 'rotate-180')} />
@@ -225,44 +206,47 @@ const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events =
           </Control>
         )}
 
-        <div id="transport-more" className={cx('flex gap-1', more)}>
-          <ToggleChip pressed={phraseDescend} onClick={() => setFormState({ phraseDescend: !phraseDescend })} title="Come back down after going up">
+        <div id="transport-more" className={cx('flex flex-wrap gap-1.5', more)}>
+          <LampSwitch pressed={phraseDescend} onClick={() => setFormState({ phraseDescend: !phraseDescend })} title="Come back down after going up">
             Descend
-          </ToggleChip>
-          <ToggleChip pressed={phraseLoop} onClick={() => setFormState({ phraseLoop: !phraseLoop })} title="Repeat until stopped">
+          </LampSwitch>
+          <LampSwitch pressed={phraseLoop} onClick={() => setFormState({ phraseLoop: !phraseLoop })} title="Repeat until stopped">
             Loop
-          </ToggleChip>
-          <ToggleChip pressed={swing} onClick={() => setFormState({ swing: !swing })} title="Swing the eighth notes">
+          </LampSwitch>
+          <LampSwitch pressed={swing} onClick={() => setFormState({ swing: !swing })} title="Swing the eighth notes">
             Swing
-          </ToggleChip>
+          </LampSwitch>
         </div>
 
-        <Control label="Tempo" htmlFor="tempo" className={cx('w-full grow sm:w-64 sm:grow-0 min-[1400px]:border-l min-[1400px]:border-line min-[1400px]:pl-5', more)}>
-          <div className="flex h-9 items-center gap-1">
-            <TempoStep label="Slower" onClick={() => setFormState({ bpm: clampTempo(bpm - TEMPO.STEP) })}>
-              <Minus className="h-3.5 w-3.5" />
-            </TempoStep>
-            <Slider
-              id="tempo"
-              min={TEMPO.MIN}
-              max={TEMPO.MAX}
-              step={TEMPO.STEP}
-              value={bpm}
-              onChange={(v) => setFormState({ bpm: v })}
-              aria-valuetext={`${bpm} beats per minute`}
-              className="mx-1"
-            />
-            <TempoStep label="Faster" onClick={() => setFormState({ bpm: clampTempo(bpm + TEMPO.STEP) })}>
-              <Plus className="h-3.5 w-3.5" />
-            </TempoStep>
-            <span className="tabular ml-2 w-16 shrink-0 text-sm font-semibold">
-              {bpm} <span className="font-normal text-ink-3">bpm</span>
-            </span>
+        <div className={cx('flex items-center gap-2', more)}>
+          <Knob
+            id="tempo"
+            min={TEMPO.MIN}
+            max={TEMPO.MAX}
+            step={TEMPO.STEP}
+            value={bpm}
+            onChange={(v) => setFormState({ bpm: v })}
+            logarithmic
+            aria-valuetext={`${bpm} beats per minute`}
+          />
+          <div className="flex flex-col">
+            <label htmlFor="tempo" className="px-1 text-xs font-medium text-ink-3">Tempo</label>
+            <div className="flex items-center">
+              <TempoStep label="Slower" onClick={() => setFormState({ bpm: clampTempo(bpm - TEMPO.STEP) })}>
+                <Minus className="h-4 w-4" />
+              </TempoStep>
+              <span className="type-wide tabular min-w-[3.4rem] text-center text-2xl font-extrabold leading-none">
+                {bpm}
+              </span>
+              <TempoStep label="Faster" onClick={() => setFormState({ bpm: clampTempo(bpm + TEMPO.STEP) })}>
+                <Plus className="h-4 w-4" />
+              </TempoStep>
+            </div>
           </div>
-        </Control>
+        </div>
 
-        <div className={cx('ml-auto flex items-end gap-x-5 gap-y-3 max-sm:w-full min-[1400px]:border-l min-[1400px]:border-line min-[1400px]:pl-5', more)}>
-          <Control label="Sound" className="w-48 max-sm:grow">
+        <div className={cx('ml-auto flex items-end gap-x-5 gap-y-3 max-sm:w-full', more)}>
+          <Control label="Sound" className="w-36 max-sm:grow min-[1360px]:w-52">
             <Picker
               value={soundType}
               onValueChange={(v) => setFormState({ soundType: v as SoundType })}
@@ -271,27 +255,29 @@ const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events =
             />
           </Control>
 
-          <Control label={muted ? 'Muted' : 'Volume'} htmlFor="volume" className="w-32">
-            <div className="flex h-9 items-center gap-2">
+          <div className="flex items-center gap-2">
+            <Knob
+              id="volume"
+              min={0}
+              max={100}
+              value={volume}
+              off={muted}
+              onChange={(v) => setFormState({ volume: v, muted: false })}
+              aria-valuetext={muted ? 'muted' : `${volume}%`}
+            />
+            <div className="flex flex-col items-start">
+              <label htmlFor="volume" className="text-xs font-medium text-ink-3">{muted ? 'Muted' : 'Volume'}</label>
               <button
                 type="button"
                 onClick={() => setFormState({ muted: !muted })}
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-ink-2 transition-colors hover:bg-surface hover:text-ink"
+                className="-ml-2 grid h-10 w-9 shrink-0 place-items-center rounded-md text-ink-2 transition-colors hover:bg-surface hover:text-ink"
                 aria-label={muted ? 'Unmute' : 'Mute'}
                 aria-pressed={muted}
               >
-                {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+                {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
               </button>
-              <Slider
-                id="volume"
-                min={0}
-                max={100}
-                value={muted ? 0 : volume}
-                onChange={(v) => setFormState({ volume: v, muted: false })}
-                aria-valuetext={muted ? 'muted' : `${volume}%`}
-              />
             </div>
-          </Control>
+          </div>
         </div>
       </div>
     </div>

@@ -6,8 +6,12 @@ import { SOUND_PRESETS } from './audio/presets';
 import { REVERB_LEVELS, type ReverbSetting } from './audio/effects';
 import { hasOwn } from './lib/own';
 
-/** What the dots on the neck say; 'chord' names them from the selected chord's root */
-export type LabelMode = 'note' | 'degree' | 'interval' | 'chord';
+/** What the dots on the neck say; 'chord' names them from the selected chord's
+ * root, 'finger' says which finger frets them in the selected position */
+export type LabelMode = 'note' | 'degree' | 'interval' | 'chord' | 'finger';
+
+/** Colour the root, 3rd, 5th and 7th each, or only the root */
+export type NoteColors = 'degree' | 'root';
 
 /** What lights up when a note plays: its fret, that pitch everywhere, or every octave */
 export type FlashMode = 'fret' | 'octave' | 'all';
@@ -42,6 +46,7 @@ export type FormState = {
   /** Fade the scale notes the phrase won't play: the way up, then the way down */
   fadeUnplayed: boolean;
   labelMode: LabelMode;
+  noteColors: NoteColors;
   soundType: SoundType;
   /** How much of the shared room is heard around each note */
   reverb: ReverbSetting;
@@ -89,6 +94,7 @@ const initial: FormState = {
   showNextNote: true,
   fadeUnplayed: false,
   labelMode: 'note',
+  noteColors: 'degree',
   soundType: 'acoustic-steel',
   reverb: 'normal',
   // The top string's octave: 4 puts high E at E4, a real guitar's pitch
@@ -189,7 +195,8 @@ export const migrateFormState = (persisted: unknown): FormState => {
 };
 
 const PHRASE_MODES = new Set<string>(PHRASE_MODE_GROUPS.flatMap((group) => group.modes.map((mode) => mode.value)));
-const LABEL_MODES = new Set<string>(['note', 'degree', 'interval', 'chord']);
+const LABEL_MODES = new Set<string>(['note', 'degree', 'interval', 'chord', 'finger']);
+const NOTE_COLORS = new Set<string>(['degree', 'root']);
 const ARP_SHAPE_VALUES = new Set<string>(ARP_SHAPES.map((shape) => shape.value));
 const FLASH_MODES = new Set<string>(['fret', 'octave', 'all']);
 const REVERB_SETTINGS = new Set<string>(Object.keys(REVERB_LEVELS));
@@ -213,6 +220,7 @@ export const sanitizeFormState = (state: FormState): FormState => {
   valid('phraseMode', PHRASE_MODES.has(clean.phraseMode));
   valid('soundType', hasOwn(SOUND_PRESETS, clean.soundType));
   valid('labelMode', LABEL_MODES.has(clean.labelMode));
+  valid('noteColors', NOTE_COLORS.has(clean.noteColors));
   valid('arpShape', ARP_SHAPE_VALUES.has(clean.arpShape));
   valid('flashMode', FLASH_MODES.has(clean.flashMode));
   valid('reverb', REVERB_SETTINGS.has(clean.reverb));

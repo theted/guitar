@@ -11,7 +11,7 @@ import { useFretboard } from "./hooks/useFretboard";
 import type { PhraseEvent } from "./hooks/usePhraseEvents";
 import { phraseCoverage, type PlayedOn } from "./phraseCoverage";
 import { toneAnimationManager } from "@/lib/tone-animation";
-import { neckColumns, inlayAt } from "./geometry";
+import { neckColumns, inlayAt, maxDot } from "./geometry";
 import { useFormStore } from "@/store";
 import type { PlayNoteFn } from "@/hooks/usePlayback";
 
@@ -39,6 +39,7 @@ type BoardProps = {
 
 const Board: React.FC<BoardProps> = React.memo(({ frets, columns, box }) => (
   <div className="neck-board" style={{ gridTemplateColumns: columns }} aria-hidden>
+    <div className="neck-head" />
     <div className="neck-wood" />
     {box && (
       <div className="neck-box" style={{ gridColumn: `${box.lowFret + 1} / ${box.highFret + 2}` }} />
@@ -65,7 +66,7 @@ const Board: React.FC<BoardProps> = React.memo(({ frets, columns, box }) => (
 const GuitarNeck: React.FC<GuitarNeckProps> = React.memo(({ descriptors, frets, onPlayNote, events }) => {
   const {
     scale, keyy, highlightEnabled, singleStringScale, reduceAnimations, labelMode,
-    soundType, fadeUnplayed, flashMode,
+    soundType, fadeUnplayed, flashMode, noteColors,
   } = useFormStore(useShallow((state) => ({
     scale: state.scale,
     keyy: state.tone,
@@ -76,6 +77,7 @@ const GuitarNeck: React.FC<GuitarNeckProps> = React.memo(({ descriptors, frets, 
     soundType: state.soundType,
     fadeUnplayed: state.fadeUnplayed,
     flashMode: state.flashMode,
+    noteColors: state.noteColors,
   })));
   const chord = useSelectedChord();
 
@@ -94,6 +96,8 @@ const GuitarNeck: React.FC<GuitarNeckProps> = React.memo(({ descriptors, frets, 
   }, []);
 
   const { activePosition } = useScalePositions();
+  // Fingers belong to a position; without one the notes go by name
+  const shownLabels = labelMode === "finger" && !activePosition ? "note" : labelMode;
   const columns = useMemo(() => neckColumns(frets), [frets]);
 
   // Frets of the active box, grouped per low-based string index
@@ -158,7 +162,9 @@ const GuitarNeck: React.FC<GuitarNeckProps> = React.memo(({ descriptors, frets, 
     <div
       ref={neckRef}
       className={reduceAnimations ? "neck reduce-motion" : "neck"}
-      data-labels={labelMode}
+      data-labels={shownLabels}
+      data-colors={noteColors}
+      style={{ "--strings": descriptors.length, "--dot-max": maxDot(frets) } as React.CSSProperties}
       role="grid"
       aria-label="Fretboard. Arrow keys move, Enter plays the note."
       onKeyDown={onKeyDown}
@@ -173,12 +179,12 @@ const GuitarNeck: React.FC<GuitarNeckProps> = React.memo(({ descriptors, frets, 
         <GuitarString
           key={descriptor.originalIndex}
           stringIndex={descriptor.lowIndex}
-          stringCount={descriptors.length}
           positionFrets={
             positionFretsByString
               ? positionFretsByString.get(descriptor.lowIndex) ?? EMPTY_FRETS
               : null
           }
+          positionLowFret={activePosition?.lowFret}
           playedFrets={played ? played[descriptor.lowIndex] ?? NOTHING_PLAYED : null}
           frets={frets}
           columns={columns}
@@ -188,7 +194,7 @@ const GuitarNeck: React.FC<GuitarNeckProps> = React.memo(({ descriptors, frets, 
           highlightEnabled={highlightEnabled}
           lowestStringOnly={singleStringScale}
           isLowest={descriptor.lowIndex === 0}
-          labelMode={labelMode}
+          labelMode={shownLabels}
           soundType={soundType}
           chord={chord}
           tabStopFret={cursor.stringIndex === descriptor.lowIndex ? cursor.fret : null}

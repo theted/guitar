@@ -3,10 +3,11 @@ import { Check, CircleHelp, Link2, SlidersHorizontal } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { Picker } from '@/components/ui/select';
 import ScaleLegend from '@/components/guitar/ScaleLegend';
-import { SCALE_GROUP_OPTIONS, KEYS_CHROMATIC, keyLabel } from '@/components/controls/options';
+import LabelPicker from '@/components/guitar/LabelPicker';
+import KeyStrip from '@/components/KeyStrip';
+import { SCALE_GROUP_OPTIONS, keyLabel } from '@/components/controls/options';
 import { setFormState, useFormStore } from '@/store';
-import { stepKey } from '@/hooks/useKeyboardShortcuts';
-import { cn } from '@/lib/utils';
+import { WIDE, useMediaQuery } from '@/hooks/useMediaQuery';
 import { scales, type ScaleName } from '@/constants';
 import { getDiatonicChords } from '@/theory/chords';
 import { getScalePitchClasses } from '@/music';
@@ -35,26 +36,11 @@ const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenHelp }) => {
     strings: state.strings,
   })));
 
-
   // The title names the scale the way it's written: D♭ minor reads as C♯ minor
   const titleTonic = React.useMemo(
     () => pretty(formatNote(getDisplayTonic(tone, getScalePitchClasses(scales[scale])))),
     [tone, scale]
   );
-
-  // One tab stop for the twelve keys; arrows move the selection, as in any
-  // radio group (the global ←/→ shortcut does the same when nothing's focused)
-  const keyRowRef = React.useRef<HTMLDivElement | null>(null);
-  const onKeyRowKeyDown = (event: React.KeyboardEvent) => {
-    const delta = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1
-      : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
-    if (!delta) return;
-    event.preventDefault();
-    stepKey(delta);
-    requestAnimationFrame(() => {
-      keyRowRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
-    });
-  };
 
   // The address bar always describes the current exercise (useShareableUrl)
   const [copied, setCopied] = React.useState(false);
@@ -66,18 +52,24 @@ const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenHelp }) => {
     } catch { /* clipboard unavailable: the address bar still has the link */ }
   };
 
+  const wide = useMediaQuery(WIDE);
+
+  const utility = 'inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm text-ink-2 transition-colors hover:bg-surface hover:text-ink';
+
   return (
     <header className="flex flex-col gap-4 pt-3">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
         <span className="type-wide text-sm font-semibold tracking-tight text-ink">
           Guitar Scale Finder
         </span>
-        <div className="flex items-center gap-1">
+        {/* Beside the name when there's room, under it when there isn't */}
+        <KeyStrip className="max-[1199px]:order-last" />
+        <div className="ml-auto flex items-center gap-1">
           {onOpenHelp && (
             <button
               type="button"
               onClick={onOpenHelp}
-              className="inline-flex h-8 items-center gap-2 rounded-lg px-2.5 text-sm text-ink-2 transition-colors hover:bg-surface hover:text-ink"
+              className={utility}
               aria-label="Help"
               title="How it works (?)"
               aria-keyshortcuts="?"
@@ -89,7 +81,7 @@ const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenHelp }) => {
           <button
             type="button"
             onClick={copyLink}
-            className="inline-flex h-8 items-center gap-2 rounded-lg px-2.5 text-sm text-ink-2 transition-colors hover:bg-surface hover:text-ink"
+            className={utility}
             aria-label={copied ? 'Link copied' : 'Copy a link to this exercise'}
             title="Copy a link to this key, scale, pattern and tempo"
           >
@@ -99,7 +91,7 @@ const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenHelp }) => {
           <button
             type="button"
             onClick={onOpenSettings}
-            className="inline-flex h-8 items-center gap-2 rounded-lg px-2.5 text-sm text-ink-2 transition-colors hover:bg-surface hover:text-ink"
+            className={utility}
             aria-label="Instrument and display settings"
           >
             <span className="hidden sm:inline">
@@ -110,39 +102,10 @@ const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenHelp }) => {
         </div>
       </div>
 
-      <div
-        ref={keyRowRef}
-        role="radiogroup"
-        aria-label="Key"
-        onKeyDown={onKeyRowKeyDown}
-        className="quiet-scroll -mx-4 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0"
-      >
-        {KEYS_CHROMATIC.map((key) => {
-          const active = key === tone;
-          return (
-            <button
-              key={key}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              tabIndex={active ? 0 : -1}
-              onClick={() => { if (!active) setFormState({ tone: key }); }}
-              className={cn(
-                'h-9 min-w-10 shrink-0 rounded-lg px-2 text-sm font-semibold transition-colors',
-                active
-                  ? 'bg-ink text-bg'
-                  : 'text-ink-2 ring-1 ring-inset ring-line hover:bg-surface hover:text-ink'
-              )}
-            >
-              {keyLabel(key)}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* The scale's name, then its notes: one thing, read left to right */}
-      <div className="flex flex-wrap items-end gap-x-12 gap-y-3">
-        <h1 className="type-title flex min-w-0 items-baseline gap-[0.28em] text-[clamp(2rem,4.6vw,3.4rem)]">
+      {/* The scale's name, then its notes: one thing, read left to right. The
+          notes are drawn as on the neck, so they are its colour key too. */}
+      <div className="flex flex-wrap items-center gap-x-10 gap-y-3">
+        <h1 className="type-title flex min-w-0 items-baseline gap-[0.28em] text-[clamp(2.1rem,4.6vw,3.6rem)]">
           <span title={titleTonic !== keyLabel(tone) ? `Written as ${titleTonic}, the usual name for this scale from ${keyLabel(tone)}` : undefined}>
             {titleTonic}
           </span>
@@ -156,6 +119,7 @@ const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenHelp }) => {
           />
         </h1>
         <ScaleLegend />
+        {wide && <LabelPicker className="ml-auto" />}
       </div>
     </header>
   );

@@ -1,16 +1,17 @@
 import React from "react";
-import cx from "classnames";
 import { toneAnimationManager } from "@/lib/tone-animation";
+import type { NoteRole } from "@/theory/roles";
 
 type ScaleDegreeProps = {
   label: string;
-  /** Scale degree, e.g. "♭3" */
+  /** What the note is, as the neck would say it: "♭3", or "R" of a chord */
   degree: string;
   /** Interval name relative to the tonic, e.g. "m3", for the tooltip */
   interval?: string;
   abs: number;
-  isTonic: boolean;
-  /** A chord is selected and this note is in it: marked like the neck marks it */
+  /** Which of the coloured notes this is, or null for the rest of the scale */
+  role: NoteRole | null;
+  /** Whether the note is in the selected chord (hollow if not, as on the neck); undefined with none */
   inChord?: boolean;
 };
 
@@ -19,10 +20,10 @@ const ScaleDegree: React.FC<ScaleDegreeProps> = React.memo(({
   degree,
   interval,
   abs,
-  isTonic,
+  role,
   inChord,
 }) => {
-  const ref = React.useRef<HTMLLIElement | null>(null);
+  const ref = React.useRef<HTMLSpanElement | null>(null);
 
   React.useEffect(() => {
     const element = ref.current;
@@ -35,22 +36,19 @@ const ScaleDegree: React.FC<ScaleDegreeProps> = React.memo(({
 
   return (
     <li
-      ref={ref}
-      className="relative flex min-w-[2.6rem] flex-col items-center gap-1 rounded-md px-1.5 pb-2 pt-1"
-      data-pc={abs % 12}
+      className="flex min-w-10 flex-col items-center gap-1.5"
       title={interval ? `${label}: ${degree} (${interval})` : undefined}
     >
-      <span className="text-[0.7rem] font-medium text-ink-3">{degree}</span>
-      <span className="type-wide text-xl font-bold leading-none text-ink">{label}</span>
       <span
-        className={cx(
-          "absolute inset-x-1.5 bottom-0 h-1 rounded-full",
-          // A selected chord takes over the colouring, as on the neck
-          inChord !== undefined ? (inChord ? "bg-chord" : "bg-line") : isTonic ? "bg-tonic" : "bg-line"
-        )}
-        aria-hidden
-      />
-      <span className="tone-overlay" />
+        ref={ref}
+        data-role={role ?? undefined}
+        data-state={inChord ? "chord" : undefined}
+        className={inChord === false ? "note legend-note legend-note-outside" : "note legend-note"}
+      >
+        <span className="tone-overlay" />
+        <span className="relative">{label}</span>
+      </span>
+      <span className="text-xs font-semibold leading-none text-ink-2">{degree}</span>
     </li>
   );
 });

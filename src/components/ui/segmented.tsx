@@ -60,8 +60,8 @@ export const Segmented = <T extends string | number>({
             disabled={option.disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              "flex-1 whitespace-nowrap rounded-md font-medium transition-colors",
-              size === "sm" ? "h-7 px-2.5 text-xs" : "h-8 px-3 text-sm",
+              "flex-1 whitespace-nowrap rounded-md font-semibold transition-colors",
+              size === "sm" ? "h-8 px-3 text-[0.8rem]" : "h-9 px-3 text-sm",
               active ? "bg-ink text-bg shadow-sm" : "text-ink-2 hover:text-ink",
               option.disabled && "cursor-not-allowed opacity-35 hover:text-ink-2"
             )}

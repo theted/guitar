@@ -63,8 +63,9 @@ const App: React.FC = () => {
 
   return (
     <div className="flex h-dvh flex-col">
-      <main className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex min-h-full max-w-[1680px] flex-col gap-6 px-4 pb-6 sm:px-6">
+      {/* A size container: the neck's strings share out its height (index.css) */}
+      <main className="view min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex min-h-full max-w-[1680px] flex-col gap-5 px-4 pb-5 sm:px-6">
           <Header onOpenSettings={() => setPanelOpen(true)} onOpenHelp={openHelp} />
           {/* The neck sits in the middle of whatever room is left */}
           <div className="flex flex-1 flex-col justify-center">

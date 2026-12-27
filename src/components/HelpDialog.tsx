@@ -62,19 +62,20 @@ const Terms: React.FC<{ items: Array<[React.ReactNode, React.ReactNode]> }> = ({
   </dl>
 );
 
-// The neck's colours, drawn like its dots
-const Dot: React.FC<{ fill: string; ink: string; hollow?: boolean; children?: React.ReactNode }> = ({
-  fill, ink, hollow, children,
+// A note as it's drawn on the neck, and what it means
+const NoteKey: React.FC<{ role?: 1 | 3 | 5 | 7; hollow?: boolean; note: string; children: React.ReactNode }> = ({
+  role, hollow, note, children,
 }) => (
-  <span
-    aria-hidden
-    className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-[0.72rem] font-semibold"
-    style={hollow
-      ? { border: `2px solid ${fill}`, color: 'var(--ink-2)' }
-      : { background: fill, color: ink }}
-  >
-    {children}
-  </span>
+  <div className="flex items-center gap-3">
+    <span
+      aria-hidden
+      data-role={role}
+      className={cx('note h-8 w-8 shrink-0 text-sm', hollow && 'legend-note-outside')}
+    >
+      {note}
+    </span>
+    <span>{children}</span>
+  </div>
 );
 
 const B: React.FC<{ children: React.ReactNode }> = ({ children }) => (
@@ -123,13 +124,13 @@ const HelpDialog: React.FC<HelpDialogProps> = ({ open, onClose }) => {
         aria-hidden={!open}
         inert={!open}
         className={cx(
-          'fixed z-50 flex flex-col bg-bg text-ink shadow-[0_0_60px_-10px_rgb(0_0_0/0.4)]',
+          'fixed z-50 flex flex-col bg-bg text-ink',
           'transition-[opacity,translate,scale] duration-300 ease-out',
           'inset-x-0 bottom-0 h-[90dvh] rounded-t-2xl border-t border-line',
           'sm:inset-auto sm:top-1/2 sm:left-1/2 sm:h-auto sm:max-h-[86dvh] sm:w-[min(760px,92vw)]',
           'sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border',
           open
-            ? 'translate-y-0 sm:scale-100 sm:opacity-100'
+            ? 'translate-y-0 shadow-[0_0_60px_-10px_rgb(0_0_0/0.4)] sm:scale-100 sm:opacity-100'
             : 'pointer-events-none translate-y-full sm:scale-[0.97] sm:opacity-0'
         )}
       >
@@ -173,31 +174,25 @@ const HelpDialog: React.FC<HelpDialogProps> = ({ open, onClose }) => {
               <Terms items={[
                 ['Key', <>The row of twelve keys at the top. <Kbd>←</Kbd> and <Kbd>→</Kbd> step through them.</>],
                 ['Scale', <>The big title is the scale picker: {SCALE_COUNT} scales, grouped as {and(SCALE_GROUPS.map((g) => g.label))}. The name is spelled the way the scale is usually written, so D♭ minor reads as C♯ minor.</>],
-                ['Its notes', <>Alongside the title, each note of the scale with its degree. The tonic is underlined in amber. Each lights up as it plays.</>],
+                ['Its notes', <>Alongside the title, each note of the scale with its degree, in the colours of the neck. Each lights up as it plays.</>],
               ]} />
             </Section>
 
             <Section id="help-neck">
-              <div className="flex flex-col gap-2.5 text-sm text-ink-2">
-                <div className="flex items-center gap-3">
-                  <Dot fill="var(--tonic)" ink="var(--tonic-ink)">E</Dot>
-                  <span><B>Amber</B> is the tonic, the key's root, wherever it appears.</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <Dot fill="var(--chord)" ink="var(--chord-ink)">G</Dot>
-                  <span><B>Teal</B> is a note of the selected chord.</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <Dot fill="var(--bone)" ink="var(--bone-ink)">A</Dot>
-                  <span><B>Pale</B> is any other note of the scale.</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <Dot fill="var(--ink-3)" ink="var(--ink-2)" hollow>B</Dot>
-                  <span><B>Hollow</B> notes are outside the selected position or chord: still there, stepped back.</span>
-                </div>
+              <div className="grid gap-2.5 text-sm text-ink-2">
+                <NoteKey role={1} note="A"><B>Amber, pick-shaped</B>: the root of the scale, wherever it appears.</NoteKey>
+                <NoteKey role={3} note="C"><B>Blue</B>: the third, which makes it major or minor.</NoteKey>
+                <NoteKey role={5} note="E"><B>Green</B>: the fifth.</NoteKey>
+                <NoteKey role={7} note="G"><B>Purple</B>: the seventh.</NoteKey>
+                <NoteKey note="B"><B>Pale</B>: the other notes of the scale.</NoteKey>
+                <NoteKey hollow note="D"><B>Hollow</B>: outside the selected position or chord. Still there, stepped back.</NoteKey>
               </div>
+              <P>
+                With a chord selected, the colours count from its root instead. The five were chosen to
+                stay apart for colour-blind eyes. To colour only the root, see Settings.
+              </P>
               <Terms items={[
-                ['Labels', <>Above the neck on the right. <B>Notes</B> names each dot; <B>Degrees</B> gives its place in the scale (1, ♭3, 5); <B>Intervals</B> its distance from the tonic (P1, m3, P5). With a chord selected, <B>Chord</B> names notes from the chord's root.</>],
+                ['Labels', <>Under the neck. <B>Notes</B> names each dot; <B>Degrees</B> gives its place in the scale (1, ♭3, 5); <B>Intervals</B> its distance from the tonic (P1, m3, P5). With a chord selected, <B>Chord</B> names notes from the chord's root; in a position, <B>Fingers</B> says which finger frets each one.</>],
                 ['Frets', <>Click any note to hear it. Fret numbers run under the neck.</>],
               ]} />
             </Section>
@@ -207,8 +202,8 @@ const HelpDialog: React.FC<HelpDialogProps> = ({ open, onClose }) => {
                 ['Play', <>The round button at the bottom, or <Kbd>Space</Kbd>. <Kbd>Esc</Kbd> stops. A new key, pattern, tempo or sound carries on from the same step without stopping.</>],
                 ['Pattern', <>{PATTERN_COUNT} ways through the scale, grouped as {and(PHRASE_MODE_GROUPS.map((g) => g.label))}. Each starts from the lowest tonic on the neck.</>],
                 ['Octaves', <>How far the pattern climbs. Spans that don't fit on the neck are greyed out.</>],
-                ['Descend, Loop, Swing', <>Come back down after going up; repeat until stopped; play the notes in long–short pairs.</>],
-                ['Tempo', <>{TEMPO.MIN} to {TEMPO.MAX} bpm, one note per beat. <Kbd>↑</Kbd> and <Kbd>↓</Kbd> change it by {TEMPO.STEP}.</>],
+                ['Descend, Loop, Swing', <>Lit means on. Come back down after going up; repeat until stopped; play the notes in long–short pairs.</>],
+                ['Tempo', <>{TEMPO.MIN} to {TEMPO.MAX} bpm, one note per beat. Drag the knob up or down, or roll the wheel over it. <Kbd>↑</Kbd> and <Kbd>↓</Kbd> change it by {TEMPO.STEP}.</>],
                 ['Sound', <>{SOUND_COUNT} instruments: {and(lower(SOUND_GROUPS.map((g) => g.label)))}. The speaker button mutes.</>],
               ]} />
               <P>On a phone, the arrow next to Pattern shows the rest of the controls.</P>
@@ -217,7 +212,7 @@ const HelpDialog: React.FC<HelpDialogProps> = ({ open, onClose }) => {
             <Section id="help-follow">
               <Terms items={[
                 ['Phrase strip', <>Above the controls: every note of the phrase in order. It lights the note playing, outlines the next one and scrolls along.</>],
-                ['On the neck', <>The note playing glows brightest, and the ones before it fade behind it as a trail. A ring closes in on the next note and lands as it plays, so you see where your hand goes next, and when.</>],
+                ['On the neck', <>The string moves from the fret being played. The note playing glows brightest, and the ones before it fade behind it as a trail. A ring closes in on the next note and lands as it plays, so you see where your hand goes next, and when.</>],
               ]} />
               <P>What lights up, how long it glows and its colour ({GLOW_COLORS.length} to choose from, or any other) are in Settings.</P>
             </Section>
@@ -237,7 +232,7 @@ const HelpDialog: React.FC<HelpDialogProps> = ({ open, onClose }) => {
                 (I, ii, iii …), as <B>Triads</B> or <B>7ths</B>. Hover one for its notes and formula.
               </P>
               <Terms items={[
-                ['Pick a chord', <>It sounds, and its notes turn teal. Play then arpeggiates it in one of {ARP_SHAPES.length} shapes: {and(lower(ARP_SHAPES.map((s) => s.label)))}.</>],
+                ['Pick a chord', <>It sounds, and only its notes stay filled in. Play then arpeggiates it in one of {ARP_SHAPES.length} shapes: {and(lower(ARP_SHAPES.map((s) => s.label)))}.</>],
                 ['With a position', <>Play runs through the chord's notes in that box: its shape there.</>],
                 ['Chord labels', <>Name notes from the chord's root: R, ♭3, 5, ♭7, and the rest of the scale as 9, 11 and 13.</>],
               ]} />
@@ -249,7 +244,7 @@ const HelpDialog: React.FC<HelpDialogProps> = ({ open, onClose }) => {
                 ['Instrument', <>{TUNING_COUNT} tunings for guitar, extended-range guitar and bass, 1 to 12 strings and up to 36 frets. Pitch sets the octave: 4 is real guitar pitch, 2 real bass. Left-handed mirrors the neck, and the low string can sit at the bottom, as in tab, or the top.</>],
                 ['Sound', <>Room: how much reverb is heard around each note.</>],
                 ['Positions', <>Hand span: 4, 5 or 6 frets per position.</>],
-                ['Display', <>Hide the scale to test yourself on a bare neck, or show it on the lowest string only. Reduce motion, show the next note, fade the notes a phrase won't play (showing the way up, then the way down, as it plays), and choose what lights up when a note plays (one fret, the same pitch, or every octave), for how long and in what colour.</>],
+                ['Display', <>Hide the scale to test yourself on a bare neck, or show it on the lowest string only. Reduce motion, show the next note, fade the notes a phrase won't play (showing the way up, then the way down, as it plays), and choose what lights up when a note plays (one fret, the same pitch, or every octave), for how long and in what colour. Colour the notes by degree, or only the root.</>],
               ]} />
             </Section>
 

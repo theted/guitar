@@ -68,6 +68,41 @@ describe('GuitarString highlighting', () => {
     expect(fret('B4')).toHaveAttribute('data-state', 'muted');
   });
 
+  it('says which notes are the root, 3rd, 5th and 7th, so each can have its colour', () => {
+    // The A major scale up the A string, then with its IIIm chord (C♯ E G♯) selected
+    const roles = (name: string) => fret(name).getAttribute('data-role');
+    const props = { ...baseProps, scale: 'major' as const, keyy: 'a', note: 5, frets: 12 };
+    const { rerender } = render(<GuitarString {...props} />);
+    expect(['A4', 'B4', 'C♯5', 'D5', 'E5', 'F♯5', 'G♯5'].map(roles)).toEqual(['1', null, '3', null, '5', null, '7']);
+    expect(roles('A♯4')).toBeNull();
+    rerender(<GuitarString {...props} chord={selectChord('a', 'major', 3, false)} />);
+    expect(['C♯5', 'E5', 'G♯5'].map(roles)).toEqual(['1', '3', '5']);
+  });
+
+  it('says which finger frets each note of the position', () => {
+    // A minor pentatonic at the 5th fret of the high E: A and C
+    render(
+      <GuitarString {...baseProps} scale="pentatonic" keyy="a" frets={12} labelMode="finger" positionFrets={new Set([5, 8])} positionLowFret={5} />
+    );
+    expect(fret('A4').textContent).toBe('1');
+    expect(fret('C5').textContent).toBe('4');
+    expect(fret('D5').textContent).toBe('');
+  });
+
+  it('draws the string at the gauge its pitch calls for', () => {
+    const line = (note: number) => {
+      const { container, unmount } = render(<GuitarString {...baseProps} note={note} />);
+      const row = container.querySelector<HTMLElement>('.neck-string')!;
+      const drawn = { gauge: parseFloat(row.style.getPropertyValue('--gauge')), wound: row.hasAttribute('data-wound') };
+      unmount();
+      return drawn;
+    };
+    const [lowE, d, highE] = [line(-24), line(-14), line(0)];
+    expect(lowE.gauge).toBeGreaterThan(d.gauge);
+    expect(d.gauge).toBeGreaterThan(highE.gauge);
+    expect([lowE.wound, d.wound, highE.wound]).toEqual([true, true, false]);
+  });
+
   it('says which way through the phrase a fret is played, when fading', () => {
     render(<GuitarString {...baseProps} playedFrets={new Map([[1, 'down' as const]])} />);
     expect(fret('E4')).toHaveAttribute('data-played', 'none');
