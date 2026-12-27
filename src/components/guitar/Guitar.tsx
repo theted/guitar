@@ -92,7 +92,8 @@ const Guitar: React.FC<Props> = ({ onPlayNote, onStrumChord, events, stand = fal
       {/* What to practise on it. A wide page names the notes beside the legend instead (Header) */}
       <div className="flex flex-wrap items-center gap-x-7 gap-y-3">
         <PositionStrip />
-        <ChordStrip onStrumChord={onStrumChord} />
+        {/* On a tablet the labels go beside the positions: 7ths don't leave them room next to the chords */}
+        <ChordStrip onStrumChord={onStrumChord} className={stand || wide ? undefined : "sm:order-last"} />
         {(stand || !wide) && <LabelPicker />}
         {stand && <KeyStrip />}
       </div>

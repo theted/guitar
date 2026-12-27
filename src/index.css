@@ -238,7 +238,10 @@
 /* --around is what the page puts above and below the neck, so that all of it
    fits on one screen: header, fret numbers, positions, chords, labels */
 .view { container-type: size; --around: 28rem; }
-@media (min-width: 640px) { .view { --around: 25rem; } }
+@media (min-width: 640px) { .view { --around: 28rem; } }
+@media (min-width: 56rem) { .view { --around: 25rem; } }
+/* A small laptop or a tablet on its side: closer strings, so what's under the neck stays in sight */
+@media (min-width: 640px) and (max-height: 800px) { .view { --lane-min: 2.15rem; } }
 @media (min-width: 75rem) { .view { --around: 19rem; } }
 /* On a music stand the neck takes the screen: the header is one row, and the
    positions stay in sight below it if there's height to spare */

@@ -12,6 +12,7 @@ import type { PitchClass } from '@/types/music';
 type Props = {
   /** Sound the chord that was just picked */
   onStrumChord?: (degree: number) => void;
+  className?: string;
 };
 
 const SIZE_OPTIONS = [
@@ -32,7 +33,7 @@ const formula = (chord: DiatonicChord, sevenths: boolean, pcs: readonly PitchCla
 // The diatonic chords (I ii iii …). Selecting one practises it: the neck shows
 // its tones, Play arpeggiates it (see Transport), and it sounds as it's picked.
 // Only rendered for heptatonic scales.
-const ChordStrip: React.FC<Props> = ({ onStrumChord }) => {
+const ChordStrip: React.FC<Props> = ({ onStrumChord, className }) => {
   const { scale, keyy, selectedChordDegree, sevenths } = useFormStore(useShallow((state) => ({
     scale: state.scale,
     keyy: state.tone,
@@ -55,7 +56,7 @@ const ChordStrip: React.FC<Props> = ({ onStrumChord }) => {
   };
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+    <div className={cx('flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2', className)}>
       <span className="shrink-0 text-xs font-medium text-ink-3" title="The chords built on each note of the scale">Chords</span>
       <Segmented
         aria-label="Chord size"

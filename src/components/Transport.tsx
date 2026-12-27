@@ -152,7 +152,7 @@ const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events =
       {/* What to play, how fast, and how it sounds, left to right */}
       <div
         className={cx(
-          'mx-auto flex max-w-[1680px] gap-x-4 px-4 sm:px-6',
+          'mx-auto flex max-w-[1680px] gap-x-4 px-4 sm:max-[72rem]:gap-x-3 sm:px-6',
           brief ? 'items-center py-1' : 'flex-wrap items-end gap-y-3 pt-2 pb-3'
         )}
       >
@@ -207,7 +207,7 @@ const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events =
         )}
 
         {!brief && !chord && !activePosition && (
-          <Control label="Pattern" className="w-0 grow sm:w-36 sm:grow-0 min-[85rem]:w-44">
+          <Control label="Pattern" className="w-0 grow sm:w-36 sm:grow-0 sm:max-[72rem]:w-32 min-[85rem]:w-44">
             <Picker
               value={phraseMode}
               onValueChange={(v) => setFormState({ phraseMode: v as PhraseMode })}
@@ -246,6 +246,7 @@ const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events =
           <Control label="Octaves" className={more}>
             <Segmented
               aria-label="Octaves"
+              className="sm:max-[72rem]:[&>button]:px-2"
               value={Math.min(phraseOctaves, maxOctaves)}
               onChange={(value) => setFormState({ phraseOctaves: value })}
               options={OCTAVE_OPTIONS.map((option) =>
@@ -300,8 +301,8 @@ const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events =
           </div>
         </div>
 
-        <div className={cx('ml-auto flex items-end gap-x-5 gap-y-3 max-sm:w-full', more)}>
-          <Control label="Sound" className="w-36 max-sm:grow min-[85rem]:w-48">
+        <div className={cx('ml-auto flex items-end gap-x-5 gap-y-3 max-sm:w-full sm:max-[72rem]:gap-x-3', more)}>
+          <Control label="Sound" className="w-36 max-sm:grow sm:max-[72rem]:w-28 min-[85rem]:w-48">
             <Picker
               value={soundType}
               onValueChange={(v) => setFormState({ soundType: v as SoundType })}
