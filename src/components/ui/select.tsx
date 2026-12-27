@@ -13,8 +13,10 @@ type PickerProps = {
   options?: PickerOption[];
   groups?: PickerGroup[];
   "aria-label"?: string;
-  /** `field` is a boxed control; `title` renders the value as the page title */
-  variant?: "field" | "title";
+  /** `field` is a boxed control; `title` renders the value as the page title; `inline` sits in a line of label text */
+  variant?: "field" | "title" | "inline";
+  /** Read before the value, in a quieter colour: "Click" every 4 notes */
+  prefix?: string;
   disabled?: boolean;
   className?: string;
   title?: string;
@@ -22,18 +24,21 @@ type PickerProps = {
 
 const TRIGGER: Record<NonNullable<PickerProps["variant"]>, string> = {
   field:
-    "h-9 w-full gap-2 rounded-lg border border-line bg-raised px-3 text-sm text-ink hover:border-ink-3 data-[state=open]:border-ink",
+    "h-10 w-full gap-2 rounded-lg border border-line bg-raised px-3 text-sm font-medium text-ink hover:border-ink-3 data-[state=open]:border-ink",
   title:
-    "type-title -mx-1 gap-2 rounded-lg px-1 text-left text-[clamp(2rem,4.6vw,3.4rem)] text-ink hover:bg-surface data-[state=open]:bg-surface",
+    "type-title -mx-1 gap-2 rounded-lg px-1 text-left text-[clamp(2.1rem,4.6vw,3.6rem)] text-ink hover:bg-surface data-[state=open]:bg-surface",
+  inline:
+    "-my-1 h-7 gap-1 whitespace-nowrap rounded-md px-1.5 text-xs font-semibold text-ink hover:bg-surface data-[state=open]:bg-surface",
 };
 
 const ICON: Record<NonNullable<PickerProps["variant"]>, string> = {
   field: "h-4 w-4 shrink-0 text-ink-3",
   title: "h-[0.5em] w-[0.5em] shrink-0 stroke-[2.5] text-ink-3",
+  inline: "h-3 w-3 shrink-0 text-ink-3",
 };
 
 // The one select used across the app: Radix for keyboard and screen-reader
-// behaviour, styled from the page tokens so it works inside `.inverse` too.
+// behaviour, styled from the page tokens so it works inside `.guard` too.
 export const Picker: React.FC<PickerProps> = ({
   value,
   onValueChange,
@@ -44,18 +49,21 @@ export const Picker: React.FC<PickerProps> = ({
   disabled,
   className,
   title,
+  prefix,
 }) => (
   <SelectPrimitive.Root value={value} onValueChange={onValueChange} disabled={disabled}>
     <SelectPrimitive.Trigger
       aria-label={ariaLabel}
       title={title}
       className={cn(
-        "inline-flex min-w-0 items-center justify-between outline-none transition-colors disabled:opacity-40",
+        "inline-flex min-w-0 items-center justify-between transition-colors disabled:opacity-40",
         TRIGGER[variant],
         className
       )}
     >
-      <span className="truncate">
+      {/* The title's tight lines would clip a g or y without the room below */}
+      <span className={cn("truncate", variant === "title" && "-mb-[0.2em] pb-[0.2em]")}>
+        {prefix && <span className="font-medium text-ink-3">{prefix} </span>}
         <SelectPrimitive.Value />
       </span>
       <SelectPrimitive.Icon asChild>

@@ -44,6 +44,15 @@ describe("usePhraseEvents timing", () => {
     expect([0.2 * 4 / 3, 0.2 * 2 / 3].some((step) => Math.abs(step - lastStep) < 1e-6)).toBe(true);
   });
 
+  it("counts a pass in even steps, for the metronome", () => {
+    for (const swing of [false, true]) {
+      for (const loop of [false, true]) {
+        const { loopDuration, passSteps } = renderEvents({ swing, loop });
+        expect(passSteps * 0.2).toBeCloseTo(loopDuration, 6);
+      }
+    }
+  });
+
   it("doesn't play the tonic twice at the turnaround of a descending loop", () => {
     const once = renderEvents({ loop: false }).events;
     const looped = renderEvents({ loop: true }).events;

@@ -132,6 +132,22 @@ export const ensureAudioInitialized = async (): Promise<void> => {
 
 export const getCurrentTime = (): number => getAudioContext().currentTime;
 
+/** More than this is a misreport, not a speaker */
+const MAX_OUTPUT_LATENCY_SEC = 1;
+
+/**
+ * The context time of the sound reaching the listener now. Audio takes a
+ * moment from the context to the ear: a few ms on built-in speakers, 100–300
+ * on Bluetooth headphones. Anything shown in time with the music goes by this
+ * clock; scheduling goes by `getCurrentTime`. Browsers that don't report the
+ * latency get the context's own clock.
+ */
+export const getHeardTime = (): number => {
+  const ctx = getAudioContext();
+  const latency = ctx.outputLatency;
+  return latency > 0 ? ctx.currentTime - Math.min(MAX_OUTPUT_LATENCY_SEC, latency) : ctx.currentTime;
+};
+
 /**
  * Cancel voices that are scheduled but haven't started by `time`. Notes
  * already sounding ring on — used when a running phrase is rescheduled.
@@ -145,6 +161,8 @@ export const stopVoicesStartingAfter = (time: number): void => {
 };
 
 export const stopAllAudio = (): void => {
+  // Nothing to stop: don't open the audio device just to read its clock
+  if (activeVoices.size === 0) return;
   const now = getCurrentTime();
   activeVoices.forEach((voice) => {
     try { voice.stop(now); } catch { /* noop */ }

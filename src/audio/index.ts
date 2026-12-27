@@ -8,12 +8,14 @@ export {
   getAudioContext,
   ensureAudioInitialized,
   getCurrentTime,
+  getHeardTime,
   stopAllAudio,
   stopVoicesStartingAfter,
   setMasterVolume,
   getMasterVolume,
   setReverbLevel,
 } from "./context";
+export { playClickAt } from "./click";
 export { REVERB_LEVELS, type ReverbSetting } from "./effects";
 
 export const playSemitoneAt = (

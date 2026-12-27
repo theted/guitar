@@ -83,3 +83,32 @@ describe('Transport while practising a chord', () => {
     expect(screen.getByRole('combobox', { name: 'Pattern' })).toBeInTheDocument();
   });
 });
+
+describe('Transport in stand view', () => {
+  it('shows play and the tempo, and the rest when asked', () => {
+    setFormState({ selectedPosition: null, selectedChordDegree: null });
+    render(<Transport isPlaying={false} onTogglePlay={() => {}} compact />);
+    expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Faster' }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('combobox', { name: 'Pattern' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'More playback controls' }));
+    expect(screen.getByRole('combobox', { name: 'Pattern' })).toBeInTheDocument();
+  });
+});
+
+describe('Transport metronome', () => {
+  it('has a click, a count-in, and shows the count in place of Pause', () => {
+    setFormState({ clickEvery: 4, countIn: false, bpm: 300, swing: false });
+    const { rerender } = render(<Transport isPlaying={false} onTogglePlay={() => {}} />);
+    const click = screen.getByRole('combobox', { name: 'Metronome click' });
+    expect(click).toHaveTextContent('Click every 4 notes');
+    expect(click).toHaveAttribute('title', 'Metronome: 75 clicks a minute');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Count in' }));
+    expect(useFormStore.getState().countIn).toBe(true);
+
+    rerender(<Transport isPlaying onTogglePlay={() => {}} count={3} />);
+    expect(screen.getByRole('button', { name: 'Pause' })).toHaveTextContent('3');
+    setFormState({ clickEvery: 0, countIn: false });
+  });
+});

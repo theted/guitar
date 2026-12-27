@@ -51,3 +51,28 @@ describe('GuitarNeck fading what the phrase won\'t play', () => {
     expect(playedOnLowE(false)).toEqual([null, null, null, null, null, null]);
   });
 });
+
+describe('GuitarNeck finger labels', () => {
+  const labels = (selectedPosition: number | null) => {
+    setFormState({
+      scale: 'pentatonic', tone: 'a', singleStringScale: false, highlightEnabled: true, selectedChordDegree: null,
+      selectedPosition, tuningName: 'Standard', strings: 6, startOctave: 4, labelMode: 'finger', fadeUnplayed: false,
+    });
+    const { result } = renderHook(() => useRenderedStrings({ baseNotes: STANDARD, lowAtBottom: true }));
+    const { container, unmount } = render(<GuitarNeck descriptors={result.current.descriptors} frets={12} />);
+    const neck = container.querySelector('.neck')!;
+    const text = Array.from(neck.querySelectorAll('.fret:not([data-state="off"]):not([data-outside]) .fret-label')).map((label) => label.textContent);
+    const mode = neck.getAttribute('data-labels');
+    unmount();
+    return { mode, text: new Set(text) };
+  };
+
+  it('number the fingers in a position, and give way to note names without one', () => {
+    const inPosition = labels(1);
+    expect(inPosition.mode).toBe('finger');
+    expect([...inPosition.text].every((finger) => /^[0-4]$/.test(finger ?? ''))).toBe(true);
+    const open = labels(null);
+    expect(open.mode).toBe('note');
+    expect(open.text).toEqual(new Set(['A', 'C', 'D', 'E', 'G']));
+  });
+});

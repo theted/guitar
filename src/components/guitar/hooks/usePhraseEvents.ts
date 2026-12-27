@@ -74,13 +74,13 @@ export const usePhraseEvents = ({
     return notes.map((abs, i) => ({ abs, ...fingering[i] }));
   }, [path, descend, relSequence, rootAbs, neck]);
 
-  const { events, loopDuration } = useMemo(() => {
+  const { events, loopDuration, passSteps } = useMemo(() => {
     const repeatsSeam =
       loop && sequence.length > 2 && sequence[0].abs === sequence[sequence.length - 1].abs;
     const played = repeatsSeam ? sequence.slice(0, -1) : sequence;
 
     if (played.length === 0) {
-      return { events: [] as PhraseEvent[], loopDuration: 0 };
+      return { events: [] as PhraseEvent[], loopDuration: 0, passSteps: 0 };
     }
 
     const straightMs = Math.max(20, Math.round(stepMs));
@@ -117,8 +117,10 @@ export const usePhraseEvents = ({
     // One pass lasts until the next beat, not until the last note stops
     // ringing: notes sound a little past their step, and timing the loop to
     // the release put a gap at every turnaround
-    return { events: generated, loopDuration: currentTime };
+    // In even steps, for the metronome: the unpartnered last note counts for two
+    const passSteps = swing && played.length % 2 === 1 ? played.length + 1 : played.length;
+    return { events: generated, loopDuration: currentTime, passSteps };
   }, [sequence, stepMs, swing, loop]);
 
-  return { relSequence, events, loopDuration };
+  return { relSequence, events, loopDuration, passSteps };
 };

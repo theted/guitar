@@ -17,10 +17,12 @@ Guitar Scale Finder is a React-based educational tool that helps guitarists visu
 - Diatonic chord strip: select a chord to see its tones on the neck
 - Scale positions (boxes) with a selectable hand span, for one-position practice
 - The spelled scale with each note's interval, lit up as it sounds
-- Label the neck with note names, scale degrees or intervals
+- Label the neck with note names, scale degrees, intervals or, in a position, the finger that frets each note
+- Notes coloured by what they do in the scale: root, third, fifth, seventh. The colours were chosen to stay
+  apart for colour-blind eyes, the root has its own shape, and the legend by the title names them all
 
 ### Playback & phrases
-- Automated phrase playback with adjustable tempo (30–700 BPM)
+- Automated phrase playback with adjustable tempo (30–1300 BPM, one note per beat)
 - 24 practice patterns:
   - Scale runs — full scale, snake, 1-2-3-2 motif
   - Intervals — thirds, fourths, sixths, four-note groups
@@ -32,6 +34,7 @@ Guitar Scale Finder is a React-based educational tool that helps guitarists visu
   (or light the pitch everywhere, or every octave, if you prefer)
 - Phrases are laid out on the neck you're looking at — they start at the lowest
   available tonic and never run past the top fret
+- A metronome that clicks on every note, or every 2, 3 or 4 notes, and an optional four-click count-in
 - Loop mode, swing feel, descending runs, 1–5 octave range
 
 ### Instrument configuration
@@ -48,7 +51,10 @@ Guitar Scale Finder is a React-based educational tool that helps guitarists visu
   (off / low / normal / high)
 
 ### Sound & visuals
-- A true-to-life neck: rosewood board, inlays, wound bass strings, frets that narrow towards the body
+- A true-to-life neck: rosewood board, inlays, wound strings drawn to gauge, frets that narrow towards the body
+- Strings that vibrate from the fret being played, and a ring that closes in on the next note
+- A stand view for a music stand or a phone on its side: the neck fills the screen, zooms in on the
+  position you're practising, and the screen stays on
 - Light and dark themes following the system setting
 - Master volume with a one-click mute in the playback bar
 - Note highlighting during playback, with an adjustable trail (100–4000 ms)
@@ -61,6 +67,8 @@ Guitar Scale Finder is a React-based educational tool that helps guitarists visu
 - `Escape` — stop
 - `↑` / `↓` — tempo
 - `←` / `→` — previous / next key
+- `F` — stand view
+- `?` — help
 - On the neck (Tab to it): arrows move between frets and strings, `Enter` plays
   the note, `Shift` + arrow moves and plays, `Home` / `End` jump to the open
   string / last fret
@@ -90,30 +98,34 @@ The screen reads top to bottom: **what** you're looking at, **how** it's shown, 
 
 1. **Choose a key** from the row of twelve keys at the top
 2. **Choose a scale** by clicking the title ("E Blues ▾")
-3. **Click any fret** to hear that note — the tonic is amber, other scale tones are pearl dots; hover anywhere else to see the note's name
+3. **Click any fret** to hear that note — the root is amber and pick-shaped, the third blue, the fifth green, the seventh purple; hover anywhere else to see the note's name
 4. **Press play** (or `Space`) in the bottom bar to hear the current pattern
 
-Use **Label notes with** to switch the dots between note names, scale degrees and intervals.
+Use **Labels** to switch the dots between note names, scale degrees, intervals and fingers.
 Tuning, strings, frets and display options are under the settings button (top right).
 
 ### Playing patterns
 
 1. Pick a **Pattern** in the bottom bar
-2. Press play; the phrase strip under the neck shows what's coming and lights up each note as it sounds
+2. Press play; the phrase strip above the controls shows what's coming and lights up each note as it sounds
 3. Adjust octaves, tempo, **Descend** and **Swing** to taste
 4. Turn on **Loop** to practice continuously
+5. Set **Click** beside the tempo for a metronome, and **Count in** for four clicks before the phrase starts
 
 On a phone, the chevron next to the pattern opens the rest of the playback controls.
 
 ### Chords and positions
 
-- Pick a chord under **Chords in this key**: its tones turn teal, the rest of the scale becomes hollow rings
+- Pick a chord under **Chords**: its tones take the colours, counted from its own root, and the rest of the
+  scale becomes hollow rings
 - Pick a numbered **Position**: everything outside the box becomes hollow rings, the neck scrolls to it,
   and Play steps through it one fret at a time, lighting exactly the fret to play
 
 ### Practice tips
 
 - Start with **Full scale** at 60–80 BPM, then use **Loop** and raise the tempo
+- Playing sixteenths against a slow beat? 300 BPM with a **Click** every 4 notes is a metronome at 75
+- Press `F` when the screen is on a music stand
 - **Thirds** and **Fourths** train interval recognition
 - **Lowest string only** shows each tone once, which makes the pattern along the neck obvious
 - Turn off **Show the scale** (settings) to quiz yourself — played notes still flash

@@ -7,6 +7,7 @@ export const SHORTCUTS: Array<[string, string]> = [
   ['Esc', 'Stop'],
   ['↑ ↓', 'Tempo up or down'],
   ['← →', 'Previous or next key'],
+  ['F', 'Stand view on or off'],
   ['?', 'Help'],
 ];
 

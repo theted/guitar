@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { nextStep, resumePoint, usePhrasePlayer, type PhraseRun } from './usePhrasePlayer';
+import { nextStep, RECOUNT_DELAY_MS, resumePoint, stepsBeforeResume, usePhrasePlayer, type PhraseRun } from './usePhrasePlayer';
 import type { PhraseEvent } from './usePhraseEvents';
 import { scheduler } from '@/scheduler';
 import { stopAllAudio, stopVoicesStartingAfter } from '@/audio';
@@ -11,6 +11,7 @@ vi.mock('@/audio', () => ({
   stopAllAudio: vi.fn(),
   stopVoicesStartingAfter: vi.fn(),
   getCurrentTime: vi.fn(() => audioNow),
+  getHeardTime: vi.fn(() => audioNow),
 }));
 vi.mock('@/scheduler', () => ({
   scheduler: {
@@ -80,6 +81,35 @@ describe('resumePoint', () => {
     const once = steps(5, 0.25, [0, 2, 4, 2, 0]);
     const looped = steps(4, 0.25, [0, 2, 4, 2]);
     expect(resumePoint(run(false, once), 11.05, looped, true)).toEqual({ index: 1, at: 11.25 });
+  });
+});
+
+describe('stepsBeforeResume', () => {
+  // The metronome counts steps from Play; a change mid-phrase must not move its beat
+  const at = (now: number, r: PhraseRun, index?: number, swing = false) => {
+    const next = nextStep(r, now);
+    return stepsBeforeResume(r, now, index ?? next?.index ?? 0, swing);
+  };
+
+  it('is nothing while the first pass carries on from the same step', () => {
+    expect(at(10.3, run())).toBe(0);
+  });
+
+  it('counts the passes already played, and what earlier runs counted', () => {
+    expect(at(13.6, run(true))).toBe(12); // step 3 of the fourth pass is the 16th
+    expect(at(13.6, { ...run(true), stepsBefore: 5 })).toBe(17);
+  });
+
+  it('keeps the count when the new phrase starts from another step', () => {
+    // Step 2 was next, and the new phrase starts over: its first step is the third
+    expect(at(10.3, run(), 0)).toBe(2);
+    // Past the end of a single pass
+    expect(at(10.8, run(), 0)).toBe(4);
+  });
+
+  it('stays on whole pairs with swing', () => {
+    expect(at(10.1, run(), 0, true)).toBe(2);
+    expect(at(10.3, run(), 0, true)).toBe(2);
   });
 });
 
@@ -180,5 +210,74 @@ describe('usePhrasePlayer', () => {
     toTheEnd();
     expect(result.current.isPlaying).toBe(false);
     expect(stopAllAudio).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts steps across passes and changes, so the metronome keeps its beat', () => {
+    const onStep = vi.fn();
+    const phrase = steps(3, STEP);
+    const { rerender, props } = render({ events: phrase, loopDuration: 3 * STEP, loop: true, onStep });
+    const schedule = (index: number, pass: number, at: number) => sessions()[sessions().length - 1][5]?.(phrase[index], pass, at);
+    schedule(2, 0, 1);
+    schedule(0, 1, 2);
+    expect(onStep.mock.calls).toEqual([[2, 1], [3, 2]]);
+
+    // In the second pass, a change of sound resumes from step 1 there: the fifth in all
+    audioNow = start + 3 * STEP + 0.05;
+    act(() => rerender({ ...props, soundType: 'organ' }));
+    expect(lastSession().startIndex).toBe(1);
+    schedule(1, 0, 3);
+    expect(onStep).toHaveBeenLastCalledWith(4, 3);
+  });
+
+  it('waits for the count-in, and counts again when the phrase changes during it', () => {
+    const leadIn = vi.fn((at: number) => at + 2);
+    const { result, rerender, props } = render({ leadIn });
+    expect(result.current.isPlaying).toBe(true);
+    expect(lastSession().events[0].startTimeSec).toBeCloseTo(start + 2, 9);
+
+    audioNow = 1;
+    act(() => rerender({ ...props, events: steps(4, 0.5), loopDuration: 2 }));
+    // Silent at once, and counted again when the change has settled
+    expect(stopVoicesStartingAfter).toHaveBeenCalledWith(1);
+    expect(scheduler.stopAll).toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(RECOUNT_DELAY_MS); });
+    expect(leadIn).toHaveBeenCalledTimes(2);
+    expect(lastSession().events[0].startTimeSec).toBeCloseTo(1 + start + 2, 9);
+
+    // Once the phrase is under way, a change carries on without counting
+    audioNow = 1 + start + 2 + 0.1;
+    act(() => rerender({ ...props, events: steps(4, 0.25), loopDuration: 1 }));
+    expect(leadIn).toHaveBeenCalledTimes(2);
+    expect(lastSession().startIndex).toBe(1);
+  });
+
+  it('counts in once more, not once a step, when the tempo is dragged during the count', () => {
+    const leadIn = vi.fn((at: number) => at + 2);
+    const { result, rerender, props } = render({ leadIn });
+    for (let i = 1; i <= 20; i += 1) {
+      audioNow = i * 0.15; // well past where the first count would have ended
+      act(() => {
+        rerender({ ...props, events: steps(4, 0.2 + i / 100), loopDuration: 1 });
+        vi.advanceTimersByTime(150);
+      });
+    }
+    expect(leadIn).toHaveBeenCalledTimes(1);
+    expect(sessions()).toHaveLength(1);
+    expect(result.current.isPlaying).toBe(true);
+
+    act(() => { vi.advanceTimersByTime(RECOUNT_DELAY_MS); });
+    expect(leadIn).toHaveBeenCalledTimes(2);
+    expect(lastSession().events[1].startTimeSec - lastSession().events[0].startTimeSec).toBeCloseTo(0.4, 9);
+  });
+
+  it('stays stopped when stopped before the count starts again', () => {
+    const leadIn = vi.fn((at: number) => at + 2);
+    const { result, rerender, props } = render({ leadIn });
+    audioNow = 1;
+    act(() => rerender({ ...props, events: steps(4, 0.5), loopDuration: 2 }));
+    act(() => result.current.stop());
+    toTheEnd();
+    expect(result.current.isPlaying).toBe(false);
+    expect(leadIn).toHaveBeenCalledTimes(1);
   });
 });

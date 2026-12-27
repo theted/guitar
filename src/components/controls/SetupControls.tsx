@@ -9,7 +9,7 @@ import { Swatches } from '@/components/ui/swatches';
 import FieldLabel from '@/components/ui/field-label';
 import { tunings, concertOctave, isBassTuning, GLOW_COLORS, type TuningName } from '@/constants';
 import type { ReverbSetting } from '@/audio';
-import { setFormState, useFormStore, type FlashMode } from '@/store';
+import { setFormState, useFormStore, type FlashMode, type NoteColors } from '@/store';
 import { TUNING_GROUP_OPTIONS } from './options';
 import { SHORTCUTS, NECK_SHORTCUTS, ShortcutList } from './shortcuts';
 import { useFretboard } from '@/components/guitar/hooks/useFretboard';
@@ -39,6 +39,16 @@ const FLASH_HINTS: Record<FlashMode, string> = {
   fret: 'Only the fret each note is played on, fingered from the nut up.',
   octave: 'Every fret with the same pitch, across strings.',
   all: 'The note in every octave, all over the neck.',
+};
+
+const COLOR_OPTIONS: ReadonlyArray<{ value: NoteColors; label: string }> = [
+  { value: 'degree', label: 'By degree' },
+  { value: 'root', label: 'Root only' },
+];
+
+const COLOR_HINTS: Record<NoteColors, string> = {
+  degree: 'The root, 3rd, 5th and 7th each have a colour. A selected chord is coloured from its own root.',
+  root: 'Only the root stands out. A selected chord turns teal.',
 };
 
 const ROOM_OPTIONS: ReadonlyArray<{ value: ReverbSetting; label: string }> = [
@@ -73,6 +83,7 @@ const SetupControls: React.FC = () => {
     highlightEnabled: state.highlightEnabled,
     singleStringScale: state.singleStringScale,
     flashMode: state.flashMode,
+    noteColors: state.noteColors,
     leftHanded: state.leftHanded,
     trailLength: state.trailLength,
     glowColor: state.glowColor,
@@ -81,7 +92,6 @@ const SetupControls: React.FC = () => {
     reduceAnimations: state.reduceAnimations,
     reverb: state.reverb,
   })));
-
 
   // A new span keeps the hand where it is: the box starting at the same fret
   const { activePosition } = useScalePositions();
@@ -209,6 +219,16 @@ const SetupControls: React.FC = () => {
             checked={s.fadeUnplayed}
             onChange={(v) => setFormState({ fadeUnplayed: v })}
           />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <FieldLabel>Colour the notes</FieldLabel>
+          <Segmented
+            aria-label="Colour the notes"
+            value={s.noteColors}
+            onChange={(v) => setFormState({ noteColors: v })}
+            options={COLOR_OPTIONS}
+          />
+          <p className="text-xs leading-snug text-ink-3">{COLOR_HINTS[s.noteColors]}</p>
         </div>
         <div className="flex flex-col gap-1.5">
           <FieldLabel>When a note plays, light up</FieldLabel>

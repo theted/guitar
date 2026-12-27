@@ -32,7 +32,7 @@ describe('ChordStrip', () => {
     expect(useFormStore.getState().chordSevenths).toBe(true);
     const group = screen.getByRole('group', { name: /diatonic chords/i });
     expect(Array.from(group.querySelectorAll('button')).map((button) => button.textContent)).toEqual([
-      'Imaj7Cmaj7', 'ii7Dm7', 'iii7Em7', 'IVmaj7Fmaj7', 'V7G7', 'vi7Am7', 'viiø7Bm7♭5',
+      'Imaj7 Cmaj7', 'ii7 Dm7', 'iii7 Em7', 'IVmaj7 Fmaj7', 'V7 G7', 'vi7 Am7', 'viiø7 Bm7♭5',
     ]);
     expect(screen.getByRole('button', { name: /ii7 Dm7/ })).toHaveAttribute('title', 'Dm7: D F A C (R ♭3 5 ♭7)');
   });

@@ -53,6 +53,29 @@ describe("useKeyboardShortcuts", () => {
     expect(openHelp).toHaveBeenCalledTimes(1);
   });
 
+  it("toggles the stand view on F, but not while typing, held down or on a picker", () => {
+    const toggleStand = vi.fn();
+    const input = document.body.appendChild(document.createElement("input"));
+    const picker = document.body.appendChild(document.createElement("button"));
+    picker.setAttribute("role", "combobox");
+    // jsdom doesn't tell a control reached with Tab from one that was clicked
+    vi.spyOn(picker, "matches").mockReturnValue(true);
+    const { unmount } = renderHook(() =>
+      useKeyboardShortcuts({ togglePlay: vi.fn(), stop: vi.fn(), panelOpen: false, toggleStand }));
+
+    press({ key: "f" });
+    expect(toggleStand).toHaveBeenCalledTimes(1);
+    press({ key: "f", repeat: true });
+    press({ key: "f", ctrlKey: true });
+    press({ key: "f" }, input);
+    press({ key: "f" }, picker);
+    expect(toggleStand).toHaveBeenCalledTimes(1);
+
+    unmount();
+    input.remove();
+    picker.remove();
+  });
+
   it("adjusts BPM with arrow keys and clamps to supported bounds", () => {
     renderHook(() => useKeyboardShortcuts({ togglePlay: vi.fn(), stop: vi.fn(), panelOpen: false }));
 

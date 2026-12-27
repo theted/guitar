@@ -42,11 +42,15 @@ const topStringAbs = (pitchClass: number, startOctave: number): number =>
  * at the start octave (see topStringAbs) and each lower string sits within the
  * octave below its neighbor; extra strings beyond the tuning cycle an octave
  * down.
+ *
+ * `belowTop` places a tuning with unison strings instead (`unisonTunings`):
+ * semitones from the top string, low string first.
  */
 export const getStringBaseNotes = (
   tuning: readonly string[],
   strings: number,
-  startOctave: number
+  startOctave: number,
+  belowTop?: readonly number[]
 ): number[] => {
   const pitchClasses = tuning.map((t) => keyToOffset(t) as number);
   const tuningLength = pitchClasses.length;
@@ -54,12 +58,17 @@ export const getStringBaseNotes = (
 
   // Build from the highest string downward, snapping each next string into the
   // octave directly below the previous one. Strings beyond the tuning cycle its
-  // pitch classes again, an octave lower — and because every string is placed
-  // strictly below the one above it, the result is always sorted low→high
-  // (the monotonic contract getScalePositions and the renderer rely on).
+  // pitch classes again, an octave lower — and because no string is placed
+  // above its upper neighbour, the result is always sorted low→high (the
+  // contract getScalePositions and the renderer rely on).
   const highToLow: number[] = [topStringAbs(pitchClasses[tuningLength - 1], startOctave)];
 
   for (let stringFromTop = 1; stringFromTop < strings; stringFromTop += 1) {
+    const placed = belowTop?.[belowTop.length - 1 - stringFromTop];
+    if (placed !== undefined) {
+      highToLow.push(highToLow[0] + placed);
+      continue;
+    }
     const above = highToLow[stringFromTop - 1];
     const tuningIndex = ((tuningLength - 1 - stringFromTop) % tuningLength + tuningLength) % tuningLength;
     let candidate: number = pitchClasses[tuningIndex];

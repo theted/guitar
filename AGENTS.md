@@ -45,6 +45,7 @@ src/
 │   ├── envelope.ts             # Envelope timing and stop plans, pure (tested without Web Audio)
 │   ├── effects.ts              # Reverb / distortion / delay nodes (cached)
 │   ├── pluck.ts                # Karplus-Strong plucked strings, rendered + cached
+│   ├── click.ts                # playClickAt: the metronome's knock
 │   └── presets.ts              # SoundType and the 19 sound configs
 ├── theory/
 │   ├── pitch.ts                # mod12, relativeTo — the pitch-class primitives
@@ -52,24 +53,30 @@ src/
 │   ├── intervals.ts            # Interval names (P1, m3, …)
 │   ├── chords.ts               # Diatonic chords for heptatonic scales
 │   ├── positions.ts            # String base notes, fretboard range, position boxes
-│   └── fingering.ts            # Which string/fret each phrase note is played on
+│   ├── fingering.ts            # Which string/fret each phrase note is played on
+│   ├── roles.ts                # What a note does in the scale or chord (root, 3rd, 5th, 7th): its colour
+│   └── metronome.ts            # Which steps click, and how long a count-in beat is
 ├── constants/
 │   ├── scales.ts  tones.ts  tunings.ts  phrases.ts   # catalogs + UI groupings
 │   ├── defaults.ts  scheduler.ts  animation.ts
 │   └── index.ts                # the import surface: `from "@/constants"`
 ├── hooks/
 │   ├── usePlayback.ts          # Playback orchestration (owns the phrase)
-│   ├── useKeyboardShortcuts.ts # Space / Escape / arrow keys / ?
+│   ├── useKeyboardShortcuts.ts # Space / Escape / arrow keys / F / ?
+│   ├── useStandView.ts         # Stand view: asked for, or a screen too short for the page
+│   ├── useWakeLock.ts          # Keeps the screen on while playing or in stand view
+│   ├── useMediaQuery.ts        # and the breakpoints the layout shares with the CSS
 │   └── useModalDialog.ts       # Escape, focus trap and focus return for the dialogs
 ├── components/
 │   ├── Header.tsx              # Key row, title (= scale picker), scale legend
-│   ├── Transport.tsx           # Bottom bar: play, pattern, octaves, tempo, sound, volume
+│   ├── KeyStrip.tsx            # The twelve keys: in the header, under the neck in stand view
+│   ├── Transport.tsx           # Bottom bar: play, pattern, octaves, tempo, metronome, sound, volume
 │   ├── HelpDialog.tsx          # The help page: what everything does, and the keys
 │   ├── controls/               # Settings drawer (SetupControls), shared option and shortcut lists
 │   ├── guitar/                 # The neck, its toolbar, and the phrase strip (shown in Transport)
-│   │   ├── geometry.ts         # Fret spacing and inlay positions
+│   │   ├── geometry.ts         # Fret spacing, inlays, string gauges, the stand view's zoom
 │   │   └── hooks/              # Fretboard geometry, phrase events, the selected chord
-│   └── ui/                     # Picker (Radix select), segmented, stepper, switch, slider, swatches
+│   └── ui/                     # Picker (Radix select), knob, lamp switch, segmented, stepper, slider, swatches
 ├── lib/tone-animation.ts       # Flash registry (frets, legend, phrase steps)
 ├── lib/notation.ts             # pretty(): "Bb" → "B♭" for display only
 ├── types/music.ts              # Branded number types
@@ -116,8 +123,8 @@ label mode, so letters and labels agree.
 pitches **low string first**. The highest string sits near the start octave's
 E (between A below and G♯ above: octave 4 puts every guitar tuning at concert
 pitch, e.g. D standard's top D at D4) and each lower string is placed in the
-octave below its neighbour, so the result is always sorted ascending — a
-contract the renderer and the position engine rely on.
+octave below its neighbour, so the result is always sorted ascending (equal
+only for unison strings, which `unisonTunings` places by hand) — a contract the renderer and the position engine rely on.
 
 `useFretboard()` is the single source of the on-screen neck: `baseNotes`,
 `frets`, `lowest`, `highest`. Anything that must agree with what the user sees
@@ -251,12 +258,26 @@ scheduler.stopSession(id) / scheduler.stopAll()
 - Audio nodes are created only for events inside a rolling
   `SCHEDULE_AHEAD_SEC` (150 ms) window, refilled by a `setTimeout` tick — never
   all at once.
-- UI callbacks fire from `requestAnimationFrame` when
-  `AudioContext.currentTime` reaches each event's time, so highlights stay in
-  sync under load. Events more than `STALE_THRESHOLD_SEC` in the past are
-  skipped, which prevents an audio burst when a backgrounded tab resumes.
+- UI callbacks fire from `requestAnimationFrame` when `getHeardTime()` (the
+  audio clock less the output latency, large on Bluetooth) reaches each event's
+  time, so notes light up as they're heard. Schedule by `getCurrentTime`, show
+  by `getHeardTime`.
+- Events more than `STALE_THRESHOLD_SEC` in the past are skipped, sound and
+  highlight alike, so a tab that was in the background doesn't play a burst.
 - Looping repeats the event list natively (`loopDurationSec`) rather than
   pre-generating repeats.
+
+**Metronome and count-in** (`theory/metronome.ts`, `clickEvery`, `countIn`).
+A click is scheduled along with the step it falls on (`onScheduled` →
+`onStep` → `clickOn`), so it can't drift from the notes, and turning it on or
+off reads the store at that moment without restarting the phrase. Steps are
+counted from Play across passes *and* across live changes
+(`stepsBeforeResume`), so a change of key or tempo doesn't move the beat.
+`leadIn` in `usePlayback` puts four clicks before the phrase and cues its first
+note for the whole count; a change during the count silences it and starts it
+again once nothing has changed for `RECOUNT_DELAY_MS`. `playClickAt` gives each
+click its own pitch far below any string, because a new voice on a pitch ends
+the last one there.
 
 `PlaybackEvent` carries `index` (position in the sequence) and optionally
 `stringIndex`/`fret` when the event targets one specific fret.
@@ -313,8 +334,8 @@ recomputes it only when the phrase changes and each fret carries
 `data-played` (`up` / `down` / `both` / `none`). While playing, `playNote`
 sets `data-direction` on the neck (`toneAnimationManager.setDirection`) and
 CSS fades the other way's frets, so nothing re-renders as the phrase turns;
-stopped, the neck shows both. Faded notes keep their colour as a ring: amber
-for the tonic, teal for a chord tone.
+stopped, the neck shows both. Faded notes keep their colour as a ring: the
+root's amber, the third's blue and so on.
 
 ### 7. State (`store.ts`)
 
@@ -323,7 +344,7 @@ write with `setFormState`. Nothing needs to stop playback first: a change
 while a phrase plays (key, scale, chord, position, pattern, tempo, sound,
 tuning…) is picked up live — see below.
 
-Persistence is versioned (currently 8). `migrateFormState` keeps only fields
+Persistence is versioned (currently 9). `migrateFormState` keeps only fields
 that still exist in `initial`, so settings dropped in a past version don't
 linger in localStorage, and maps renamed fields via `RENAMED_FIELDS`. Add to
 both when you rename or remove a setting, and bump the version.
@@ -350,15 +371,15 @@ shortcuts leave a keyboard-focused `gridcell` alone.
 
 ```
 App
-├── Header                    what: key row · title/scale picker · ScaleLegend (flashes)
+├── Header                    what: KeyStrip · title/scale picker · ScaleLegend (flashes) · LabelPicker when wide
 ├── Guitar                    how it's shown
 │   ├── ChordStrip            diatonic chords, Triads | 7ths (heptatonic scales only)
 │   ├── PositionStrip         position boxes
-│   ├── label mode            notes / degrees / intervals (/ chord, with a chord selected)
+│   ├── LabelPicker           notes / degrees / intervals (/ fingers in a position, / chord with a chord)
 │   ├── GuitarNeck → Board + GuitarString → StringFret
 │   └── FretMarkers           fret numbers
 ├── Transport                 play: PhraseStrip (the phrase note by note) above
-│                             play/pause · pattern · octaves | tempo | sound · volume
+│                             play/pause · pattern · octaves · lamps | tempo · click | sound · volume
 │                             (a chord: arpeggio · shape; a position: the box)
 ├── ControlsPanel (drawer)
 │   └── SetupControls         instrument · sound · positions · display · keyboard
@@ -388,6 +409,15 @@ With swing, an odd-length phrase holds its last note for the whole beat
 (long + short), so the phrase is a whole number of beats and every loop pass
 starts on the beat; there is still one event per displayed step.
 
+### Stand view
+
+`useStandView()` is on when the reader asks for it (`standView`, the header
+button or F) or the screen is at most 520 px high, a phone on its side. `App`
+sets `.stand`, which gives the neck the height (`--around` is what the page
+needs around it) and a one-row header; `Transport` is `compact`; the keys and
+labels move under the neck. With a position selected the neck zooms to its box
+and a fret either side (`aroundPosition`, `zoomedWidth`).
+
 ## Performance notes
 
 The fretboard renders ~150 fret elements. What keeps it smooth:
@@ -401,16 +431,29 @@ The fretboard renders ~150 fret elements. What keeps it smooth:
   re-render the whole fretboard.
 - `contain` and `translateZ(0)` on the containers (`index.css`).
 - Each fret's look is a `data-state` attribute (`root`, `scale`, `chord`,
-  `chord-root`, `muted`, `off`) styled in `index.css`, not a class string.
+  `chord-root`, `muted`, `off`) and a `data-role`, styled in `index.css`, not a
+  class string.
+- A string's vibration is one WAAPI transform on its own element, from the fret
+  being played (`toneAnimationManager`), so nothing is laid out again.
 
 ## Visual system
 
 Tokens live at the top of `index.css` and are exposed to Tailwind through
-`@theme inline` (so utilities resolve them where they're used). `.inverse`
-re-maps the same tokens for the dark transport bar; components never need to
-know they're inside it. Colour is information: amber is the tonic, teal a
-chord tone, bone any other scale tone. Keep it that way. Type is Archivo; its
-width axis (`.type-title`, `.type-wide`) stands in for a second typeface.
+`@theme inline` (so utilities resolve them where they're used). Type is
+Archivo; its width axis (`.type-title`, `.type-wide`) stands in for a second
+typeface.
+
+Colour is information. `noteRoles` (`theory/roles.ts`) gives the root, third,
+fifth and seventh a colour each (`data-role`: amber, blue, green, purple) and
+leaves the rest bone; with a chord selected they count from its root. The
+colours keep at least ΔE 10 between any two under protanopia, deuteranopia and
+tritanopia, and dark ink on each has a contrast of 5.4:1 or more, so check both
+before changing one. Colour is never the only cue: the root is pick-shaped, and
+the legend beside the title names every note. `noteColors: 'root'` colours only
+the root.
+
+Breakpoints in arbitrary variants are in rem (`min-[75rem]:`): Tailwind sorts
+its own rem breakpoints and px ones wrongly against each other.
 
 Left-handed mode is `dir="rtl"` on the neck's scroll container; the neck CSS
 uses logical properties only, so nothing else changes. Keep it that way.
@@ -421,7 +464,7 @@ body. Wood, nut, wires and inlays are a single `Board` layer behind the strings.
 
 ## Testing
 
-41 test files, ~900 tests, all under `src/` next to what they test, plus
+46 test files, ~1000 tests, all under `src/` next to what they test, plus
 `src/integration/` for cross-module behaviour. `vitest` + Testing Library +
 jsdom. On Node 22+ the test workers run with `--no-experimental-webstorage`
 (`vite.config.ts`); otherwise Node's own empty `localStorage` shadows jsdom's. jsdom has no

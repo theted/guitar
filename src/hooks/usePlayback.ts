@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useFormStore } from "@/store";
 import { keyToOffset, getScalePitchClasses } from "@/music";
@@ -8,7 +8,8 @@ import { getPhraseRootAbs, getPlayableOctaves } from "@/phrases";
 import { scales, STRUM_GAP_MS, STRUM_NOTE_MS } from "@/constants";
 import type { PitchClass } from "@/types";
 import { scheduler } from "@/scheduler";
-import { stopAllAudio, ensureAudioInitialized } from "@/audio";
+import { stopAllAudio, ensureAudioInitialized, playClickAt } from "@/audio";
+import { clickOn, countInInterval, COUNT_IN_CLICKS } from "@/theory/metronome";
 import { toneAnimationManager } from "@/lib/tone-animation";
 import { usePhraseEvents, type PhraseEvent } from "@/components/guitar/hooks/usePhraseEvents";
 import { usePhrasePlayer } from "@/components/guitar/hooks/usePhrasePlayer";
@@ -47,6 +48,8 @@ export const usePlayback = () => {
     flashMode: state.flashMode,
   })));
 
+  // The number being counted before the phrase starts, or null
+  const [count, setCount] = useState<number | null>(null);
   const playingTimersRef = useRef<Record<number, number>>({});
   // The phrase being played, so a note can cue the one after it. A ref, read
   // at call time like the flash settings, so playNote keeps its identity.
@@ -61,6 +64,7 @@ export const usePlayback = () => {
     });
     playingTimersRef.current = {};
     toneAnimationManager.stopAll();
+    setCount(null);
   }, []);
 
   // Flash settings are read at call time so this callback stays stable —
@@ -158,7 +162,7 @@ export const usePlayback = () => {
     return activePosition.notes.filter((note) => chord.tones.includes(relativeTo(note.abs, keyOffset)));
   }, [activePosition, chord, keyOffset]);
 
-  const { events, loopDuration } = usePhraseEvents({
+  const { events, loopDuration, passSteps } = usePhraseEvents({
     pitchClasses: phrasePitchClasses,
     mode: pattern,
     octaves: playableOctaves,
@@ -176,6 +180,38 @@ export const usePlayback = () => {
     phraseRef.current = { events, loop: phraseLoop, turn: phraseTurn(events) };
   }, [events, phraseLoop]);
 
+  // The metronome's settings are read as each step is scheduled, so turning it
+  // on or changing its beat never interrupts the phrase
+  const onStep = useCallback((step: number, atSec: number) => {
+    const { clickEvery, swing: swung } = useFormStore.getState();
+    const click = clickOn(step, clickEvery, swung);
+    if (click) playClickAt(atSec, click === "accent");
+  }, []);
+
+  // Four clicks on the beat the phrase will keep, with its first note marked
+  // so the hand can find it
+  const leadIn = useCallback((atSec: number) => {
+    const { countIn, clickEvery, swing: swung, bpm: tempo, showNextNote } = useFormStore.getState();
+    scheduler.stopAll();
+    if (!countIn) return atSec;
+    const interval = countInInterval(60 / Math.max(1, tempo), clickEvery, swung);
+    const clicks = Array.from({ length: COUNT_IN_CLICKS }, (_, i) => atSec + i * interval);
+    const start = atSec + COUNT_IN_CLICKS * interval;
+    scheduler.countIn(clicks, start, (n) => {
+      setCount(n || null);
+      const first = phraseRef.current.events[0];
+      if (n !== 1 || !first || !showNextNote) return;
+      const ms = COUNT_IN_CLICKS * interval * 1000;
+      if (first.stringIndex !== undefined && first.fret !== undefined) {
+        toneAnimationManager.cueAt(first.stringIndex, first.fret, ms);
+      } else {
+        toneAnimationManager.cueTone(first.abs, ms);
+      }
+      toneAnimationManager.cueStep(0, ms);
+    });
+    return start;
+  }, []);
+
   const { isPlaying, onTogglePlay, stop } = usePhrasePlayer({
     events,
     loopDuration,
@@ -183,6 +219,10 @@ export const usePlayback = () => {
     onPlayNote: playNote,
     soundType,
     silenceOthers,
+    passSteps,
+    swing,
+    onStep,
+    leadIn,
   });
 
   // Stopped, the neck shows both ways through the phrase
@@ -232,5 +272,5 @@ export const usePlayback = () => {
     );
   }, [isPlaying, tone, pitchClasses, rootAbs, baseNotes, frets, playNote]);
 
-  return { isPlaying, togglePlay, stopAllPlayback, playNote, strumChord, events, maxOctaves };
+  return { isPlaying, togglePlay, stopAllPlayback, playNote, strumChord, events, maxOctaves, count };
 };

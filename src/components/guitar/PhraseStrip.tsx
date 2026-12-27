@@ -34,9 +34,9 @@ const PhraseStep: React.FC<StepProps> = React.memo(({ index, label, isTonic, sta
     <div
       ref={ref}
       className={cx(
-        'tabular relative shrink-0 select-none rounded-md px-1.5 py-1 text-xs font-medium',
+        'phrase-step tabular relative shrink-0 select-none rounded-md px-1.5 py-1 text-[0.8rem] font-semibold text-ink',
         startsGroup ? 'ml-3' : '',
-        isTonic ? 'text-ink shadow-[inset_0_-3px_0_var(--tonic)]' : 'text-ink-2'
+        isTonic && 'shadow-[inset_0_-3px_0_var(--root)]'
       )}
     >
       {label}

@@ -32,12 +32,12 @@ const ControlsPanel: React.FC<ControlsPanelProps> = ({ open, onClose }) => {
         aria-hidden={!open}
         inert={!open}
         className={`fixed z-50 flex flex-col bg-bg text-ink
-          transition-transform duration-300 ease-out shadow-[0_0_60px_-10px_rgb(0_0_0/0.4)]
+          transition-transform duration-300 ease-out
           right-0 top-0 h-full w-[min(360px,92vw)] border-l border-line
           max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:h-[85vh] max-sm:w-full
           max-sm:border-l-0 max-sm:border-t max-sm:rounded-t-2xl
           ${open
-            ? 'translate-x-0 max-sm:translate-y-0'
+            ? 'translate-x-0 shadow-[0_0_60px_-10px_rgb(0_0_0/0.4)] max-sm:translate-y-0'
             : 'translate-x-full max-sm:translate-x-0 max-sm:translate-y-full'}`}
       >
         <div className="flex h-14 flex-shrink-0 items-center justify-between border-b border-line px-5">

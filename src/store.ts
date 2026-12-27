@@ -4,9 +4,15 @@ import { DEFAULTS, ScaleName, TuningName, KeyName, PhraseMode, ArpShape, scales,
 import { SoundType } from './audio';
 import { SOUND_PRESETS } from './audio/presets';
 import { REVERB_LEVELS, type ReverbSetting } from './audio/effects';
+import { hasOwn } from './lib/own';
+import { NOTES_PER_CLICK, type NotesPerClick } from './theory/metronome';
 
-/** What the dots on the neck say; 'chord' names them from the selected chord's root */
-export type LabelMode = 'note' | 'degree' | 'interval' | 'chord';
+/** What the dots on the neck say; 'chord' names them from the selected chord's
+ * root, 'finger' says which finger frets them in the selected position */
+export type LabelMode = 'note' | 'degree' | 'interval' | 'chord' | 'finger';
+
+/** Colour the root, 3rd, 5th and 7th each, or only the root */
+export type NoteColors = 'degree' | 'root';
 
 /** What lights up when a note plays: its fret, that pitch everywhere, or every octave */
 export type FlashMode = 'fret' | 'octave' | 'all';
@@ -32,6 +38,10 @@ export type FormState = {
   phraseOctaves: number;
   phraseDescend: boolean;
   phraseLoop: boolean;
+  /** Metronome: notes to a click, 0 for none */
+  clickEvery: NotesPerClick;
+  /** Four clicks before the phrase starts */
+  countIn: boolean;
   reduceAnimations: boolean;
   trailLength: number;
   /** Colour of a played note's glow, as #rrggbb */
@@ -41,6 +51,9 @@ export type FormState = {
   /** Fade the scale notes the phrase won't play: the way up, then the way down */
   fadeUnplayed: boolean;
   labelMode: LabelMode;
+  noteColors: NoteColors;
+  /** The neck fills the screen, for reading it from a music stand */
+  standView: boolean;
   soundType: SoundType;
   /** How much of the shared room is heard around each note */
   reverb: ReverbSetting;
@@ -82,12 +95,16 @@ const initial: FormState = {
   phraseOctaves: 2,
   phraseDescend: true,
   phraseLoop: false,
+  clickEvery: 0,
+  countIn: false,
   reduceAnimations: prefersReducedMotion,
   trailLength: 1200,
   glowColor: DEFAULT_GLOW_COLOR,
   showNextNote: true,
   fadeUnplayed: false,
   labelMode: 'note',
+  noteColors: 'degree',
+  standView: false,
   soundType: 'acoustic-steel',
   reverb: 'normal',
   // The top string's octave: 4 puts high E at E4, a real guitar's pitch
@@ -166,20 +183,20 @@ export const migrateFormState = (persisted: unknown): FormState => {
 
   const state = { ...initial, ...(known as Partial<FormState>) };
   const scale = state.scale as string;
-  if (scale in LEGACY_SCALE_NAMES) {
+  if (hasOwn(LEGACY_SCALE_NAMES, scale)) {
     state.scale = LEGACY_SCALE_NAMES[scale];
-  } else if (!(scale in scales)) {
+  } else if (!hasOwn(scales, scale)) {
     state.scale = DEFAULTS.SCALE;
   }
   const tuningName = state.tuningName as string;
-  if (tuningName in LEGACY_TUNING_NAMES) {
+  if (hasOwn(LEGACY_TUNING_NAMES, tuningName)) {
     state.tuningName = LEGACY_TUNING_NAMES[tuningName];
     if (tuningName === 'Russian') state.strings = tunings['Russian 7-String'].length;
-  } else if (!(tuningName in tunings)) {
+  } else if (!hasOwn(tunings, tuningName)) {
     state.tuningName = DEFAULTS.TUNING;
   }
   const tone = state.tone as string;
-  if (tone in LEGACY_KEY_NAMES) {
+  if (hasOwn(LEGACY_KEY_NAMES, tone)) {
     state.tone = LEGACY_KEY_NAMES[tone];
   } else if (!(KEYS as readonly string[]).includes(tone)) {
     state.tone = DEFAULTS.KEY;
@@ -188,7 +205,8 @@ export const migrateFormState = (persisted: unknown): FormState => {
 };
 
 const PHRASE_MODES = new Set<string>(PHRASE_MODE_GROUPS.flatMap((group) => group.modes.map((mode) => mode.value)));
-const LABEL_MODES = new Set<string>(['note', 'degree', 'interval', 'chord']);
+const LABEL_MODES = new Set<string>(['note', 'degree', 'interval', 'chord', 'finger']);
+const NOTE_COLORS = new Set<string>(['degree', 'root']);
 const ARP_SHAPE_VALUES = new Set<string>(ARP_SHAPES.map((shape) => shape.value));
 const FLASH_MODES = new Set<string>(['fret', 'octave', 'all']);
 const REVERB_SETTINGS = new Set<string>(Object.keys(REVERB_LEVELS));
@@ -206,12 +224,14 @@ export const sanitizeFormState = (state: FormState): FormState => {
   const valid = <K extends keyof FormState>(key: K, ok: boolean) => {
     if (!ok) clean[key] = initial[key];
   };
-  valid('scale', typeof clean.scale === 'string' && clean.scale in scales);
-  valid('tuningName', typeof clean.tuningName === 'string' && clean.tuningName in tunings);
+  valid('scale', hasOwn(scales, clean.scale));
+  valid('tuningName', hasOwn(tunings, clean.tuningName));
   valid('tone', (KEYS as readonly string[]).includes(clean.tone));
   valid('phraseMode', PHRASE_MODES.has(clean.phraseMode));
-  valid('soundType', typeof clean.soundType === 'string' && clean.soundType in SOUND_PRESETS);
+  valid('soundType', hasOwn(SOUND_PRESETS, clean.soundType));
   valid('labelMode', LABEL_MODES.has(clean.labelMode));
+  valid('clickEvery', NOTES_PER_CLICK.includes(clean.clickEvery));
+  valid('noteColors', NOTE_COLORS.has(clean.noteColors));
   valid('arpShape', ARP_SHAPE_VALUES.has(clean.arpShape));
   valid('flashMode', FLASH_MODES.has(clean.flashMode));
   valid('reverb', REVERB_SETTINGS.has(clean.reverb));
@@ -226,7 +246,7 @@ export const sanitizeFormState = (state: FormState): FormState => {
   valid('positionSpan', [4, 5, 6].includes(clean.positionSpan));
   valid('selectedPosition', clean.selectedPosition === null || (Number.isInteger(clean.selectedPosition) && clean.selectedPosition! >= 1));
   valid('selectedChordDegree', clean.selectedChordDegree === null || (Number.isInteger(clean.selectedChordDegree) && clean.selectedChordDegree! >= 1 && clean.selectedChordDegree! <= 7));
-  for (const key of ['lowAtBottom', 'highlightEnabled', 'swing', 'muted', 'phraseDescend', 'phraseLoop', 'reduceAnimations', 'singleStringScale', 'leftHanded', 'showNextNote', 'chordSevenths', 'fadeUnplayed'] as const) {
+  for (const key of ['lowAtBottom', 'highlightEnabled', 'swing', 'muted', 'phraseDescend', 'phraseLoop', 'reduceAnimations', 'singleStringScale', 'leftHanded', 'showNextNote', 'chordSevenths', 'fadeUnplayed', 'standView', 'countIn'] as const) {
     valid(key, typeof clean[key] === 'boolean');
   }
   return clean;

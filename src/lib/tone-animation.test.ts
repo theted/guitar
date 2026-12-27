@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { toneAnimationManager, flashKeyframes, cueKeyframes } from "./tone-animation";
+import { toneAnimationManager, flashKeyframes, cueKeyframes, vibrationKeyframes, vibrationMs } from "./tone-animation";
 
 // jsdom has no Web Animations API; record calls per overlay element
 const animateMock = vi.fn(function (this: HTMLElement) {
@@ -307,5 +307,57 @@ describe("phrase direction", () => {
     toneAnimationManager.setNeck(null);
     // Nothing registered: nothing to mark, and no error
     toneAnimationManager.setDirection("up");
+  });
+});
+
+describe("vibrating strings", () => {
+  const makeFretAt = (abs: number, stringIndex: number, fret: number) => {
+    const el = makeFret(abs);
+    toneAnimationManager.applyToneClass(el, abs, { fret: { stringIndex, fret } });
+    return el;
+  };
+  const wave = () => {
+    const el = document.createElement("span");
+    document.body.appendChild(el);
+    return el;
+  };
+  const animated = () => animateMock.mock.contexts as unknown as HTMLElement[];
+
+  it("moves the string of the fret played, from that fret to the bridge", () => {
+    const [low, next] = [wave(), wave()];
+    toneAnimationManager.registerString(0, low);
+    toneAnimationManager.registerString(1, next);
+    makeFretAt(-19, 0, 5);
+    toneAnimationManager.flashAt(0, 5, 800, 200);
+    expect(animated()).toContain(low);
+    expect(animated()).not.toContain(next);
+    // Column 1 is the open string, so fret 5's far wire is grid line 7
+    expect(low.style.gridColumnStart).toBe("7");
+    toneAnimationManager.registerString(0, null);
+    toneAnimationManager.registerString(1, null);
+  });
+
+  it("leaves the strings alone when only the legend or a phrase step lights up", () => {
+    const low = wave();
+    toneAnimationManager.registerString(0, low);
+    const step = document.createElement("div");
+    step.innerHTML = '<span class="tone-overlay"></span>';
+    toneAnimationManager.registerStep(step, 3);
+    toneAnimationManager.flashStep(3, 500);
+    expect(animated()).not.toContain(low);
+    toneAnimationManager.registerString(0, null);
+    toneAnimationManager.clearStep(step);
+  });
+
+  it("dies away over the note, or only lights up with motion reduced", () => {
+    const height = (frame: Keyframe) => Number(/scaleY\(([\d.]+)\)/.exec(String(frame.transform))?.[1]);
+    const moving = vibrationKeyframes(true);
+    expect(height(moving[0])).toBe(1);
+    expect(height(moving[moving.length - 1])).toBeLessThan(0.1);
+    expect(new Set(vibrationKeyframes(false).map(height)).size).toBe(1);
+    // Visible at any tempo, and never longer than a phrase can follow
+    expect(vibrationMs(20)).toBe(420);
+    expect(vibrationMs(300)).toBe(900);
+    expect(vibrationMs(5000)).toBe(1800);
   });
 });

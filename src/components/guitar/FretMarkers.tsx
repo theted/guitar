@@ -10,14 +10,14 @@ type FretMarkersProps = {
 // frets are the ones players navigate by, so they carry the weight.
 const FretMarkers: React.FC<FretMarkersProps> = React.memo(({ frets }) => (
   <div
-    className="tabular mt-1.5 grid select-none text-xs"
+    className="tabular mt-2 grid select-none text-[0.8rem]"
     style={{ gridTemplateColumns: neckColumns(frets) }}
     aria-hidden
   >
     {Array.from({ length: frets + 1 }, (_, fret) => (
       <div
         key={fret}
-        className={cx("text-center", inlayAt(fret) ? "font-semibold text-ink" : "text-ink-3")}
+        className={cx("text-center", inlayAt(fret) ? "font-bold text-ink" : "text-ink-3")}
       >
         {fret}
       </div>

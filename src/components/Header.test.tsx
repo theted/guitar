@@ -48,3 +48,22 @@ describe('Header title', () => {
     expect(screen.getByRole('radio', { name: 'D♭' })).toHaveAttribute('aria-checked', 'true');
   });
 });
+
+describe('Header in stand view', () => {
+  it('is one row: the name, its notes and the way back', () => {
+    const onToggleStand = vi.fn();
+    render(<Header onOpenSettings={() => {}} stand onToggleStand={onToggleStand} />);
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Notes in the scale' })).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Key' })).not.toBeInTheDocument();
+    const toggle = screen.getByRole('button', { name: 'Stand view' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(toggle);
+    expect(onToggleStand).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no way back on a screen too short for anything else', () => {
+    render(<Header onOpenSettings={() => {}} stand />);
+    expect(screen.queryByRole('button', { name: 'Stand view' })).not.toBeInTheDocument();
+  });
+});

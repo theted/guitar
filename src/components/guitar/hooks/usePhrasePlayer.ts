@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { scheduler } from "@/scheduler";
-import { getCurrentTime, SoundType, stopAllAudio, stopVoicesStartingAfter } from "@/audio";
+import { getCurrentTime, getHeardTime, SoundType, stopAllAudio, stopVoicesStartingAfter } from "@/audio";
 import { AUDIO_LOOKAHEAD_SEC } from "@/constants";
 import type { PlayNoteFn } from "@/hooks/usePlayback";
 import type { PhraseEvent } from "./usePhraseEvents";
+
+/** A change during the count-in has settled when nothing has followed it for this long */
+export const RECOUNT_DELAY_MS = 300;
 
 type UsePhrasePlayerArgs = {
   events: PhraseEvent[];
@@ -14,6 +17,14 @@ type UsePhrasePlayerArgs = {
   soundType?: SoundType;
   /** Silences everything else (fret clicks, flashes) before a phrase starts */
   silenceOthers?: () => void;
+  /** Even steps in one pass, counting a swung phrase's unpartnered last note as two */
+  passSteps?: number;
+  /** The phrase is swung: its steps come in pairs */
+  swing?: boolean;
+  /** Called as each step's sound is scheduled, with steps counted since Play: the metronome */
+  onStep?: (step: number, atSec: number) => void;
+  /** Counts in: given the earliest the phrase could start, says when it does */
+  leadIn?: (atSec: number) => number;
 };
 
 /** A phrase as it is being played: its events and where they sit on the audio clock */
@@ -24,6 +35,12 @@ export type PhraseRun = {
   /** Seconds per pass: from the first step to the beat after the last */
   passDuration: number;
   loop: boolean;
+  /** Steps played before this run's time zero, in runs it carries on from */
+  stepsBefore?: number;
+  /** Even steps in one pass */
+  passSteps?: number;
+  /** Set while counting in: when the count is over and the phrase starts */
+  countInEnds?: number;
 };
 
 /**
@@ -69,6 +86,28 @@ export const resumePoint = (
   return { index: endedOnFirst ? 1 : 0, at };
 };
 
+/** Steps since Play at the step of `run` that starts at `at` (see `stepsBefore`) */
+const stepsAt = (run: PhraseRun, index: number, at: number): number => {
+  const pass = run.passDuration > 0
+    ? Math.max(0, Math.round((at - run.base - run.events[index].startTimeSec) / run.passDuration))
+    : 0;
+  return (run.stepsBefore ?? 0) + pass * (run.passSteps ?? run.events.length) + index;
+};
+
+/**
+ * Where the count of steps stands when a run is replaced by one that starts at
+ * `index`, so a change of key or tempo doesn't move the metronome's beat. With
+ * swing it's kept even, so the pairs still begin on the beat.
+ */
+export const stepsBeforeResume = (run: PhraseRun, now: number, index: number, swing: boolean): number => {
+  const next = nextStep(run, now);
+  const steps = next
+    ? stepsAt(run, next.index, next.at)
+    : (run.stepsBefore ?? 0) + (run.passSteps ?? run.events.length);
+  const before = steps - index;
+  return swing ? before + (Math.abs(before) % 2) : before;
+};
+
 /**
  * Plays the phrase. Changing it while it plays (a new key, tempo, pattern,
  * sound…) carries on from the same step on the next beat rather than
@@ -83,12 +122,17 @@ export const usePhrasePlayer = ({
   onPlayNote,
   soundType = "marimba",
   silenceOthers,
+  passSteps = events.length,
+  swing = false,
+  onStep,
+  leadIn,
 }: UsePhrasePlayerArgs) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const isPlayingRef = useRef(false);
   const schedulerSessionRef = useRef<number | null>(null);
   const runRef = useRef<PhraseRun | null>(null);
-  const endTimerRef = useRef<number | null>(null);
+  /** Ends a single pass when it has played, or starts a count-in again */
+  const timerRef = useRef<number | null>(null);
   // Bumped on every start and stop; callbacks from an older run see a stale
   // value and do nothing
   const playSessionRef = useRef<number>(0);
@@ -105,9 +149,9 @@ export const usePhrasePlayer = ({
       scheduler.stopSession(schedulerSessionRef.current);
       schedulerSessionRef.current = null;
     }
-    if (endTimerRef.current != null) {
-      window.clearTimeout(endTimerRef.current);
-      endTimerRef.current = null;
+    if (timerRef.current != null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
     }
     runRef.current = null;
   }, []);
@@ -119,7 +163,7 @@ export const usePhrasePlayer = ({
   }, [endRun, setPlaying]);
 
   // Start the phrase at step `fromIndex`, sounding at `at` (AudioContext time)
-  const startRun = useCallback((fromIndex: number, at: number) => {
+  const startRun = useCallback((fromIndex: number, at: number, stepsBefore = 0) => {
     endRun();
     if (events.length === 0) {
       stopAllAudio();
@@ -130,7 +174,7 @@ export const usePhrasePlayer = ({
     const session = playSessionRef.current + 1;
     playSessionRef.current = session;
     const base = at - events[fromIndex].startTimeSec;
-    runRef.current = { events, base, passDuration: loopDuration, loop };
+    runRef.current = { events, base, passDuration: loopDuration, loop, stepsBefore, passSteps };
 
     // Looping repeats this single pass natively in the scheduler — no event
     // pre-generation, and it runs until stopped instead of for a fixed window.
@@ -143,35 +187,55 @@ export const usePhrasePlayer = ({
       soundType,
       loop ? loopDuration : undefined,
       fromIndex,
+      (event, pass, atSec) => onStep?.(stepsBefore + pass * passSteps + event.index, atSec),
     );
 
     if (!loop) {
       const last = events[events.length - 1];
-      const endsInMs = (base + last.startTimeSec + last.durSec - getCurrentTime()) * 1000;
-      endTimerRef.current = window.setTimeout(() => {
+      const endsInMs = (base + last.startTimeSec + last.durSec - getHeardTime()) * 1000;
+      timerRef.current = window.setTimeout(() => {
         if (playSessionRef.current !== session) return;
         // Played to the end: the last notes ring out rather than being cut
         endRun();
         setPlaying(false);
       }, endsInMs + 100);
     }
-  }, [endRun, events, loop, loopDuration, onPlayNote, soundType, setPlaying]);
+  }, [endRun, events, loop, loopDuration, passSteps, onPlayNote, onStep, soundType, setPlaying]);
+
+  const begin = useCallback(() => {
+    const at = getCurrentTime() + AUDIO_LOOKAHEAD_SEC;
+    const start = leadIn && events.length > 0 ? leadIn(at) : at;
+    startRun(0, start);
+    if (start > at && runRef.current) runRef.current.countInEnds = start;
+  }, [startRun, leadIn, events.length]);
 
   // A change while playing: pick up from the next step, on its beat
   useEffect(() => {
     if (!isPlayingRef.current || !runRef.current) return;
     const now = getCurrentTime();
+    // Still counting in: count again, for the phrase as it is now. A dragged
+    // knob changes it many times over, so wait, silent, for the last of them
+    if (runRef.current.countInEnds && runRef.current.countInEnds > now) {
+      const waiting = { ...runRef.current, countInEnds: Infinity };
+      endRun();
+      scheduler.stopAll();
+      stopVoicesStartingAfter(now);
+      runRef.current = waiting;
+      timerRef.current = window.setTimeout(begin, RECOUNT_DELAY_MS);
+      return;
+    }
     const resume = resumePoint(runRef.current, now, events, loop);
     // A single pass on its last note just finishes, unless the change takes
     // it further. An empty phrase still goes through startRun, which stops.
     if (!resume && events.length > 0) return;
     // Notes already scheduled for later belong to the old phrase
     stopVoicesStartingAfter(now);
+    const index = resume?.index ?? 0;
+    const stepsBefore = stepsBeforeResume(runRef.current, now, index, swing);
     // Only sets state when the new phrase is empty and playback has to end
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    startRun(resume?.index ?? 0, Math.max(resume?.at ?? now, now + 0.01));
+    startRun(index, Math.max(resume?.at ?? now, now + 0.01), stepsBefore);
     // startRun changes exactly when the phrase, its loop or its sound does
-  }, [startRun, events, loop]);
+  }, [startRun, begin, endRun, events, loop, swing]);
 
   const onTogglePlay = useCallback(() => {
     if (isPlaying) {
@@ -181,9 +245,9 @@ export const usePhrasePlayer = ({
     }
     stopAllAudio();
     silenceOthers?.();
-    startRun(0, getCurrentTime() + AUDIO_LOOKAHEAD_SEC);
+    begin();
     if (events.length > 0) setPlaying(true);
-  }, [isPlaying, stop, silenceOthers, startRun, events.length, setPlaying]);
+  }, [isPlaying, stop, silenceOthers, begin, events.length, setPlaying]);
 
   return { isPlaying, onTogglePlay, stop };
 };

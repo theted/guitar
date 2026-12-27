@@ -3,12 +3,16 @@ import { scheduler, type PlaybackEvent } from "./scheduler";
 
 const audio = vi.hoisted(() => ({
   currentTime: 0,
+  outputLatency: 0,
   playSemitoneAt: vi.fn(),
+  playClickAt: vi.fn(),
 }));
 
 vi.mock("./audio", () => ({
   getCurrentTime: () => audio.currentTime,
+  getHeardTime: () => audio.currentTime - audio.outputLatency,
   playSemitoneAt: audio.playSemitoneAt,
+  playClickAt: audio.playClickAt,
 }));
 
 const events = (...items: PlaybackEvent[]) => items;
@@ -17,7 +21,9 @@ describe("AudioScheduler", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     audio.currentTime = 0;
+    audio.outputLatency = 0;
     audio.playSemitoneAt.mockReset();
+    audio.playClickAt.mockReset();
     vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) =>
       window.setTimeout(() => callback(audio.currentTime * 1000), 16) as unknown as number
     );
@@ -110,6 +116,79 @@ describe("AudioScheduler", () => {
     scheduler.startPhraseSession(events(event), onUiNote, "sine");
 
     expect(onUiNote).toHaveBeenCalledWith(7, 250, event);
+  });
+
+  it("lights a note when it is heard, not when it leaves the audio context", () => {
+    // Bluetooth headphones: a quarter of a second behind the context's clock
+    audio.outputLatency = 0.25;
+    audio.currentTime = 5;
+    const onUiNote = vi.fn();
+    scheduler.startPhraseSession(
+      events({ abs: 7, startTimeSec: 5.03, durSec: 0.2, index: 0 }),
+      onUiNote,
+      "sine"
+    );
+
+    audio.currentTime = 5.1;
+    vi.advanceTimersByTime(16);
+    expect(onUiNote).not.toHaveBeenCalled();
+    audio.currentTime = 5.28;
+    vi.advanceTimersByTime(16);
+    expect(onUiNote).toHaveBeenCalledTimes(1);
+  });
+
+  it("picks up at the note playing after minutes in a background tab", () => {
+    audio.currentTime = 10;
+    const onUiNote = vi.fn();
+    // Four notes a second, looping
+    const phrase = Array.from({ length: 4 }, (_, index) => (
+      { abs: index, startTimeSec: 10 + index * 0.25, durSec: 0.2, index }
+    ));
+    scheduler.startPhraseSession(phrase, onUiNote, "sine", 1);
+    onUiNote.mockClear();
+
+    // No animation frames while hidden; five minutes later the tab is back
+    audio.currentTime = 310.6;
+    vi.advanceTimersByTime(16);
+
+    // Only what has just been played lights up, not 1200 notes at once
+    expect(onUiNote.mock.calls.map(([abs]) => abs)).toEqual([1, 2]);
+  });
+
+  it("says when each event sounds, and in which pass of the loop, as it schedules it", () => {
+    const onScheduled = vi.fn();
+    const phrase = events(
+      { abs: 0, startTimeSec: 1, durSec: 0.1, index: 0 },
+      { abs: 2, startTimeSec: 1.1, durSec: 0.1, index: 1 }
+    );
+    scheduler.startPhraseSession(phrase, vi.fn(), "sine", 0.2, 0, onScheduled);
+    for (let t = 0; t <= 1.2; t += 0.025) {
+      audio.currentTime = t;
+      vi.advanceTimersByTime(25);
+    }
+    const calls = onScheduled.mock.calls.map(([event, pass, at]) => [event.index, pass, Number(at.toFixed(3))]);
+    expect(calls).toEqual([[0, 0, 1], [1, 0, 1.1], [0, 1, 1.2], [1, 1, 1.3]]);
+  });
+
+  it("counts in with a click a beat, each number as its click is heard", () => {
+    const counted: Array<[number, number]> = [];
+    scheduler.countIn([1, 1.5, 2, 2.5], 3, (n) => counted.push([n, audio.currentTime]));
+    expect(audio.playClickAt.mock.calls).toEqual([[1, true], [1.5, false], [2, false], [2.5, false]]);
+
+    for (const t of [0.9, 1, 1.5, 2, 2.5, 3, 3.5]) {
+      audio.currentTime = t;
+      vi.advanceTimersByTime(16);
+    }
+    expect(counted).toEqual([[1, 1], [2, 1.5], [3, 2], [4, 2.5], [0, 3]]);
+  });
+
+  it("stops counting when everything is stopped", () => {
+    const onCount = vi.fn();
+    scheduler.countIn([1, 1.5], 2, onCount);
+    scheduler.stopAll();
+    audio.currentTime = 5;
+    vi.advanceTimersByTime(100);
+    expect(onCount).not.toHaveBeenCalled();
   });
 
   it("triggerNow schedules a single note after the audio lookahead", () => {
