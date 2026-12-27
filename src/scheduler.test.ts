@@ -112,6 +112,24 @@ describe("AudioScheduler", () => {
     expect(onUiNote).toHaveBeenCalledWith(7, 250, event);
   });
 
+  it("picks up at the note playing after minutes in a background tab", () => {
+    audio.currentTime = 10;
+    const onUiNote = vi.fn();
+    // Four notes a second, looping
+    const phrase = Array.from({ length: 4 }, (_, index) => (
+      { abs: index, startTimeSec: 10 + index * 0.25, durSec: 0.2, index }
+    ));
+    scheduler.startPhraseSession(phrase, onUiNote, "sine", 1);
+    onUiNote.mockClear();
+
+    // No animation frames while hidden; five minutes later the tab is back
+    audio.currentTime = 310.6;
+    vi.advanceTimersByTime(16);
+
+    // Only what has just been played lights up, not 1200 notes at once
+    expect(onUiNote.mock.calls.map(([abs]) => abs)).toEqual([1, 2]);
+  });
+
   it("triggerNow schedules a single note after the audio lookahead", () => {
     audio.currentTime = 2;
     const onUiNote = vi.fn();

@@ -20,8 +20,10 @@ import {
 } from './constants';
 
 /**
- * Events further than this many seconds in the past are skipped without scheduling.
- * Prevents a burst of stale audio when the tab resumes after being backgrounded.
+ * Events further than this many seconds in the past are skipped, by the audio
+ * and the UI alike. Prevents a burst when the tab resumes after being
+ * backgrounded: timers run late there, and animation frames not at all, so
+ * minutes of notes can be waiting to light up.
  */
 const STALE_THRESHOLD_SEC = 0.5;
 
@@ -172,8 +174,9 @@ class AudioScheduler {
       const startTimeSec =
         evt.startTimeSec + session.uiCycle * (session.loopDurationSec ?? 0);
       if (startTimeSec > now + RAF_EPSILON_SEC) break;
-      try { session.onUiNote(evt.abs, Math.round(evt.durSec * 1000), evt); } catch { /* noop */ }
       session.nextUiIdx++;
+      if (startTimeSec < now - STALE_THRESHOLD_SEC) continue;
+      try { session.onUiNote(evt.abs, Math.round(evt.durSec * 1000), evt); } catch { /* noop */ }
     }
 
     if (session.loopDurationSec != null || session.nextUiIdx < session.events.length) {
