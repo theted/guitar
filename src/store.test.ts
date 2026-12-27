@@ -154,6 +154,15 @@ describe("sanitizeFormState", () => {
     expect(clean.showNextNote).toBe(true);
   });
 
+  it("doesn't take a name every object has for a catalog entry", async () => {
+    const { sanitizeFormState } = await import("./store");
+    const base = migrateFormState({});
+    const inherited = { scale: "constructor", tuningName: "toString", soundType: "valueOf" } as never;
+    expect(sanitizeFormState({ ...base, ...(inherited as object) })).toEqual(base);
+    // Stored by an older version, it goes through the migration instead
+    expect(migrateFormState(inherited)).toEqual(base);
+  });
+
   it("keeps everything valid as it is", async () => {
     const { sanitizeFormState } = await import("./store");
     const state = { ...migrateFormState({}), phraseMode: "thirds" as const, soundType: "bass" as const, strings: 7, bpm: 999, reverb: "high" as const, glowColor: "#123abc" };

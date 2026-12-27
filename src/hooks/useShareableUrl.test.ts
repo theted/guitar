@@ -14,6 +14,12 @@ describe('shareable URL', () => {
     expect(readUrlHash('')).toEqual({});
   });
 
+  it('only takes scales from the catalog, not names every object has', () => {
+    for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      expect(readUrlHash(`#key=a&scale=${name}`)).toEqual({ tone: 'a' });
+    }
+  });
+
   it('opens a shared link, then keeps the address bar in step', () => {
     vi.useFakeTimers();
     try {
