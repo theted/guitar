@@ -29,8 +29,9 @@ export const readUrlHash = (hash: string): Partial<Shared> => {
   if (hasOwn(scales, scale)) shared.scale = scale;
   const pattern = params.get("pattern");
   if (pattern && PATTERNS.has(pattern)) shared.phraseMode = pattern as PhraseMode;
-  const bpm = Number(params.get("bpm"));
-  if (params.has("bpm") && Number.isFinite(bpm)) shared.bpm = clampTempo(Math.round(bpm));
+  // Number("") is 0, which is no tempo at all
+  const bpm = params.get("bpm") ? Math.round(Number(params.get("bpm"))) : NaN;
+  if (Number.isFinite(bpm)) shared.bpm = clampTempo(bpm);
   return shared;
 };
 

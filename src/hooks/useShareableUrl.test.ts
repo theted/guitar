@@ -70,4 +70,8 @@ describe('shareable URL', () => {
     expect(useFormStore.getState().tone).toBe('d');
     expect(useFormStore.getState().scale).toBe('lydian');
   });
+
+  it('takes no tempo from an empty one', () => {
+    expect(readUrlHash('#key=a&bpm=')).toEqual({ tone: 'a' });
+  });
 });
