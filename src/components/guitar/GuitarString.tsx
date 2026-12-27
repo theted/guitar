@@ -111,7 +111,8 @@ const StringFret: React.FC<StringFretProps> = React.memo(({ descriptor, stringIn
       className={descriptor.fret === 0 ? "fret fret-open" : "fret"}
       onClick={() => onClick(descriptor.actualNote, { stringIndex, fret: descriptor.fret })}
     >
-      <span className="fret-dot">{dotText(descriptor, state, labelMode)}</span>
+      {/* The left-handed neck is right-to-left, which would write B♭ as ♭B */}
+      <span className="fret-dot" dir="ltr">{dotText(descriptor, state, labelMode)}</span>
       {/* Tone-based animation overlay — primary highlighting system */}
       <span className="tone-overlay" />
       {/* The ring that marks this fret as the next note */}

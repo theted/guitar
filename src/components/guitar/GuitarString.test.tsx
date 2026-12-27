@@ -37,6 +37,11 @@ describe('GuitarString highlighting', () => {
     expect(fret('E4')).toHaveAttribute('data-state', 'off');
   });
 
+  it('writes labels left to right on a mirrored neck, so B♭ never reads ♭B', () => {
+    render(<div dir="rtl"><GuitarString {...baseProps} keyy="bb" scale="minor" /></div>);
+    expect(screen.getByText('G♭').closest('[dir]')).toHaveAttribute('dir', 'ltr');
+  });
+
   it('labels scale tones by note, degree or interval', () => {
     const { rerender } = render(<GuitarString {...baseProps} note={3} frets={0} />); // G4, the m3 of E
     expect(fret('G4').textContent).toBe('G');
