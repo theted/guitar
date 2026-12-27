@@ -5,7 +5,8 @@ import PositionStrip from "./PositionStrip";
 import LabelPicker from "./LabelPicker";
 import GuitarNeck from "./GuitarNeck";
 import FretMarkers from "./FretMarkers";
-import { neckMinWidth } from "./geometry";
+import { aroundPosition, neckMinWidth, zoomedWidth } from "./geometry";
+import KeyStrip from "@/components/KeyStrip";
 import { useRenderedStrings } from "@/components/guitar/hooks/useRenderedStrings";
 import { useFretboard } from "@/components/guitar/hooks/useFretboard";
 import { useScalePositions } from "@/components/guitar/hooks/useScalePositions";
@@ -20,10 +21,12 @@ type Props = {
   events?: PhraseEvent[];
   /** Sound a chord when it's picked (see usePlayback) */
   onStrumChord?: (degree: number) => void;
+  /** Stand view: zoom in on the position, and bring the keys down here */
+  stand?: boolean;
 };
 
 // How the scale is shown on the neck, and the neck itself.
-const Guitar: React.FC<Props> = ({ onPlayNote, onStrumChord, events }) => {
+const Guitar: React.FC<Props> = ({ onPlayNote, onStrumChord, events, stand = false }) => {
   const { lowAtBottom, leftHanded } = useFormStore(useShallow((state) => ({
     lowAtBottom: state.lowAtBottom,
     leftHanded: state.leftHanded,
@@ -38,24 +41,32 @@ const Guitar: React.FC<Props> = ({ onPlayNote, onStrumChord, events }) => {
   const scrollRef = React.useRef<HTMLDivElement | null>(null);
   const { activePosition } = useScalePositions();
   const lowFret = activePosition?.lowFret;
+  // Read from across the room, only the frets being played matter
+  const highFret = activePosition?.highFret;
+  const zoom = React.useMemo(
+    () => (stand && lowFret != null && highFret != null ? aroundPosition(lowFret, highFret, frets) : null),
+    [stand, lowFret, highFret, frets]
+  );
+  const firstShown = zoom ? zoom.from : lowFret;
+  const leadIn = zoom ? 24 : 48;
   React.useEffect(() => {
     const scroller = scrollRef.current;
-    if (lowFret == null || !scroller || scroller.scrollWidth <= scroller.clientWidth) return;
-    const fret = scroller.querySelector<HTMLElement>(`[data-fret="${lowFret}"]`);
+    if (firstShown == null || !scroller || scroller.scrollWidth <= scroller.clientWidth) return;
+    const fret = scroller.querySelector<HTMLElement>(`[data-fret="${firstShown}"]`);
     if (!fret) return;
     // Measured on screen so it works whichever way the neck faces
     const box = scroller.getBoundingClientRect();
     const target = fret.getBoundingClientRect();
-    const left = leftHanded ? target.right - box.right + 48 : target.left - box.left - 48;
+    const left = leftHanded ? target.right - box.right + leadIn : target.left - box.left - leadIn;
     scroller.scrollBy({ left, behavior: "smooth" });
-  }, [lowFret, leftHanded]);
+  }, [firstShown, leadIn, leftHanded]);
 
   return (
-    <section className="flex flex-col gap-4" aria-label="Fretboard">
+    <section className={stand ? "flex flex-col gap-2.5" : "flex flex-col gap-4"} aria-label="Fretboard">
       {/* Frets keep a minimum width; the neck scrolls sideways when they don't fit */}
       <div ref={scrollRef} dir={leftHanded ? "rtl" : undefined} className="neck-scroll -mx-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6">
-        <div style={{ minWidth: neckMinWidth(frets) }}>
-          <GuitarNeck descriptors={descriptors} frets={frets} onPlayNote={onPlayNote} events={events} />
+        <div style={{ minWidth: neckMinWidth(frets), width: zoom ? zoomedWidth(frets, zoom) : undefined }}>
+          <GuitarNeck descriptors={descriptors} frets={frets} onPlayNote={onPlayNote} events={events} zoom={zoom} />
           <FretMarkers frets={frets} />
         </div>
       </div>
@@ -64,7 +75,8 @@ const Guitar: React.FC<Props> = ({ onPlayNote, onStrumChord, events }) => {
       <div className="flex flex-wrap items-center gap-x-7 gap-y-3">
         <PositionStrip />
         <ChordStrip onStrumChord={onStrumChord} />
-        {!wide && <LabelPicker />}
+        {(stand || !wide) && <LabelPicker />}
+        {stand && <KeyStrip />}
       </div>
     </section>
   );

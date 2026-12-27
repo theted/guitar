@@ -23,6 +23,8 @@ type TransportProps = {
   events?: PhraseEvent[];
   /** How many octaves of the pattern fit on the neck */
   maxOctaves?: number;
+  /** Stand view: play, the phrase and the tempo in one thin row, the rest on request */
+  compact?: boolean;
 };
 
 const OCTAVE_OPTIONS = [1, 2, 3, 4, 5].map((value) => ({
@@ -78,10 +80,24 @@ const TempoStep: React.FC<{ label: string; onClick: () => void; children: React.
   </button>
 );
 
+const TempoStepper: React.FC<{ bpm: number }> = ({ bpm }) => (
+  <div className="flex shrink-0 items-center">
+    <TempoStep label="Slower" onClick={() => setFormState({ bpm: clampTempo(bpm - TEMPO.STEP) })}>
+      <Minus className="h-4 w-4" />
+    </TempoStep>
+    <span className="type-wide tabular min-w-[3.4rem] text-center text-2xl font-extrabold leading-none">
+      {bpm}
+    </span>
+    <TempoStep label="Faster" onClick={() => setFormState({ bpm: clampTempo(bpm + TEMPO.STEP) })}>
+      <Plus className="h-4 w-4" />
+    </TempoStep>
+  </div>
+);
+
 // Everything about *playing*: what to play, how fast, and what it sounds like.
 // Changes apply while playing: the phrase carries on from the same step with
 // the new pattern, tempo or sound (see usePhrasePlayer).
-const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events = [], maxOctaves = 5 }) => {
+const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events = [], maxOctaves = 5, compact = false }) => {
   const {
     phraseMode, arpShape, phraseOctaves, phraseDescend, phraseLoop, swing, bpm, soundType,
     volume, muted,
@@ -100,7 +116,8 @@ const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events =
 
   // On phones only play and pattern show until the rest is asked for
   const [expanded, setExpanded] = React.useState(false);
-  const more = expanded ? undefined : 'max-sm:hidden';
+  const more = expanded ? undefined : compact ? 'hidden' : 'max-sm:hidden';
+  const brief = compact && !expanded;
   // Position practice plays the box itself, so pattern and range don't apply:
   // they make way for what is being practised and a way back to patterns. A
   // chord swaps the pattern for its arpeggio shape; with a position too, the
@@ -111,17 +128,22 @@ const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events =
 
   return (
     <div className="guard pt-1.5 pb-[env(safe-area-inset-bottom)]">
-      {events.length > 0 && (
+      {events.length > 0 && !brief && (
         <div className="mx-auto max-w-[1680px] px-4 pt-1.5 sm:px-6">
           <PhraseStrip events={events} />
         </div>
       )}
       {/* What to play, how fast, and how it sounds, left to right */}
-      <div className="mx-auto flex max-w-[1680px] flex-wrap items-end gap-x-4 gap-y-3 px-4 pt-2 pb-3 sm:px-6 min-[1360px]:gap-x-5">
+      <div
+        className={cx(
+          'mx-auto flex max-w-[1680px] gap-x-4 px-4 sm:px-6 min-[85rem]:gap-x-5',
+          brief ? 'items-center py-1' : 'flex-wrap items-end gap-y-3 pt-2 pb-3'
+        )}
+      >
         <button
           type="button"
           onClick={onTogglePlay}
-          className="play-button"
+          className={cx('play-button', brief && 'play-button-small')}
           aria-label={isPlaying ? 'Pause' : 'Play'}
           title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
           aria-keyshortcuts="Space"
@@ -131,7 +153,16 @@ const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events =
             : <Play className="ml-0.5 h-6 w-6" fill="currentColor" />}
         </button>
 
-        {chord && (
+        {brief && (
+          <>
+            <div className="min-w-0 flex-1">
+              <PhraseStrip events={events} />
+            </div>
+            <TempoStepper bpm={bpm} />
+          </>
+        )}
+
+        {!brief && chord && (
           <PracticeChip
             label="Arpeggio"
             className="w-0 grow sm:w-40 sm:grow-0"
@@ -144,7 +175,7 @@ const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events =
           </PracticeChip>
         )}
 
-        {activePosition && (
+        {!brief && activePosition && (
           <PracticeChip
             label={chord ? 'In position' : 'Practising'}
             className="w-0 grow sm:w-52 sm:grow-0"
@@ -157,8 +188,8 @@ const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events =
           </PracticeChip>
         )}
 
-        {!chord && !activePosition && (
-          <Control label="Pattern" className="w-0 grow sm:w-36 sm:grow-0 min-[1360px]:w-44">
+        {!brief && !chord && !activePosition && (
+          <Control label="Pattern" className="w-0 grow sm:w-36 sm:grow-0 min-[85rem]:w-44">
             <Picker
               value={phraseMode}
               onValueChange={(v) => setFormState({ phraseMode: v as PhraseMode })}
@@ -185,7 +216,7 @@ const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events =
           onClick={() => setExpanded((open) => !open)}
           aria-expanded={expanded}
           aria-controls="transport-more"
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-ink-2 ring-1 ring-inset ring-line sm:hidden"
+          className={cx('grid h-10 w-10 shrink-0 place-items-center rounded-lg text-ink-2 ring-1 ring-inset ring-line', !compact && 'sm:hidden')}
           aria-label={expanded ? 'Fewer playback controls' : 'More playback controls'}
         >
           <ChevronUp className={cx('h-4 w-4 transition-transform', expanded && 'rotate-180')} />
@@ -231,22 +262,12 @@ const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events =
           />
           <div className="flex flex-col">
             <label htmlFor="tempo" className="px-1 text-xs font-medium text-ink-3">Tempo</label>
-            <div className="flex items-center">
-              <TempoStep label="Slower" onClick={() => setFormState({ bpm: clampTempo(bpm - TEMPO.STEP) })}>
-                <Minus className="h-4 w-4" />
-              </TempoStep>
-              <span className="type-wide tabular min-w-[3.4rem] text-center text-2xl font-extrabold leading-none">
-                {bpm}
-              </span>
-              <TempoStep label="Faster" onClick={() => setFormState({ bpm: clampTempo(bpm + TEMPO.STEP) })}>
-                <Plus className="h-4 w-4" />
-              </TempoStep>
-            </div>
+            <TempoStepper bpm={bpm} />
           </div>
         </div>
 
         <div className={cx('ml-auto flex items-end gap-x-5 gap-y-3 max-sm:w-full', more)}>
-          <Control label="Sound" className="w-36 max-sm:grow min-[1360px]:w-52">
+          <Control label="Sound" className="w-36 max-sm:grow min-[85rem]:w-52">
             <Picker
               value={soundType}
               onValueChange={(v) => setFormState({ soundType: v as SoundType })}

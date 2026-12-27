@@ -10,6 +10,8 @@ type UseKeyboardShortcutsArgs = {
   panelOpen: boolean;
   /** Open the help page, on ? */
   openHelp?: () => void;
+  /** Fill the screen with the neck, or stop doing so, on F */
+  toggleStand?: () => void;
 };
 
 const TEXT_INPUT_TYPES = new Set(["text", "search", "number", "email", "url", "tel", "password"]);
@@ -56,10 +58,10 @@ export const stepKey = (delta: number) => {
 };
 
 // Global shortcuts: Space = play/pause, Escape = stop, ↑/↓ = tempo, ←/→ = key,
-// ? = help.
+// F = stand view, ? = help.
 // Listened for in the capture phase so Space can still mean play/pause on a
 // control that was merely clicked, before that control acts on it.
-export const useKeyboardShortcuts = ({ togglePlay, stop, panelOpen, openHelp }: UseKeyboardShortcutsArgs) => {
+export const useKeyboardShortcuts = ({ togglePlay, stop, panelOpen, openHelp, toggleStand }: UseKeyboardShortcutsArgs) => {
   useEffect(() => {
     // The Space that started a play toggle must not also click the focused button on keyup
     let swallowSpaceKeyUp = false;
@@ -94,6 +96,15 @@ export const useKeyboardShortcuts = ({ togglePlay, stop, panelOpen, openHelp }: 
         return;
       }
 
+      if (event.key === "f" && toggleStand) {
+        // A picker reached with Tab jumps to what's typed
+        if (target?.closest('[role="combobox"]') && focusedByKeyboard(target)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat) toggleStand();
+        return;
+      }
+
       const arrow = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" }[event.key];
       if (!arrow) return;
       if (target?.closest(ARROW_OWNERS) && focusedByKeyboard(target)) return;
@@ -117,5 +128,5 @@ export const useKeyboardShortcuts = ({ togglePlay, stop, panelOpen, openHelp }: 
       window.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("keyup", onKeyUp, true);
     };
-  }, [togglePlay, stop, panelOpen, openHelp]);
+  }, [togglePlay, stop, panelOpen, openHelp, toggleStand]);
 };

@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 
 /** Room for the keys beside the name, and the labels beside the legend: one row fewer above the neck */
-export const WIDE = "(min-width: 1200px)";
+export const WIDE = "(min-width: 75rem)";
 
 const queryOf = (query: string): MediaQueryList | null =>
   typeof window.matchMedia === "function" ? window.matchMedia(query) : null;

@@ -11,7 +11,7 @@ import { useFretboard } from "./hooks/useFretboard";
 import type { PhraseEvent } from "./hooks/usePhraseEvents";
 import { phraseCoverage, type PlayedOn } from "./phraseCoverage";
 import { toneAnimationManager } from "@/lib/tone-animation";
-import { neckColumns, inlayAt, maxDot } from "./geometry";
+import { neckColumns, inlayAt, maxDot, type FretWindow } from "./geometry";
 import { useFormStore } from "@/store";
 import type { PlayNoteFn } from "@/hooks/usePlayback";
 
@@ -21,6 +21,8 @@ type GuitarNeckProps = {
   onPlayNote?: PlayNoteFn;
   /** The phrase Play runs, for fading the notes it won't play */
   events?: PhraseEvent[];
+  /** The frets in view when zoomed in, which set how large the notes can be */
+  zoom?: FretWindow | null;
 };
 
 // Stable identity for strings with no notes in the active box
@@ -63,7 +65,7 @@ const Board: React.FC<BoardProps> = React.memo(({ frets, columns, box }) => (
   </div>
 ));
 
-const GuitarNeck: React.FC<GuitarNeckProps> = React.memo(({ descriptors, frets, onPlayNote, events }) => {
+const GuitarNeck: React.FC<GuitarNeckProps> = React.memo(({ descriptors, frets, onPlayNote, events, zoom = null }) => {
   const {
     scale, keyy, highlightEnabled, singleStringScale, reduceAnimations, labelMode,
     soundType, fadeUnplayed, flashMode, noteColors,
@@ -164,7 +166,7 @@ const GuitarNeck: React.FC<GuitarNeckProps> = React.memo(({ descriptors, frets, 
       className={reduceAnimations ? "neck reduce-motion" : "neck"}
       data-labels={shownLabels}
       data-colors={noteColors}
-      style={{ "--strings": descriptors.length, "--dot-max": maxDot(frets) } as React.CSSProperties}
+      style={{ "--strings": descriptors.length, "--dot-max": maxDot(frets, zoom) } as React.CSSProperties}
       role="grid"
       aria-label="Fretboard. Arrow keys move, Enter plays the note."
       onKeyDown={onKeyDown}

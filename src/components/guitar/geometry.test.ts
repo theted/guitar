@@ -1,4 +1,4 @@
-import { fretWeight, gaugePx, inlayAt, isWound, maxDot, neckColumns, stringGauge, widthShare } from './geometry';
+import { aroundPosition, fretWeight, gaugePx, inlayAt, isWound, maxDot, neckColumns, stringGauge, widthShare, zoomedWidth } from './geometry';
 
 describe('neck geometry', () => {
   it('narrows the frets towards the body, halving every 24', () => {
@@ -58,5 +58,26 @@ describe('zooming in', () => {
     const share = (frets: number) => Number(/\* ([\d.]+)/.exec(maxDot(frets))?.[1]);
     expect(share(24)).toBeCloseTo(widthShare(24, 24, 24), 4);
     expect(share(24)).toBeLessThan(share(12));
+  });
+});
+
+describe('zooming in on a position', () => {
+  it('keeps a fret to spare on either side, within the neck', () => {
+    expect(aroundPosition(5, 9, 24)).toEqual({ from: 4, to: 10 });
+    expect(aroundPosition(0, 4, 24)).toEqual({ from: 0, to: 5 });
+    expect(aroundPosition(20, 24, 24)).toEqual({ from: 19, to: 24 });
+  });
+
+  it('widens the neck until just those frets fill the page', () => {
+    const share = (css: string) => Number(/\/ ([\d.]+)/.exec(css)?.[1]);
+    expect(share(zoomedWidth(24, { from: 4, to: 10 }))).toBeCloseTo(widthShare(24, 4, 10), 4);
+    // The open lane takes its place on the page only when it's in view
+    expect(zoomedWidth(24, { from: 0, to: 5 })).toContain('- 92px');
+    expect(zoomedWidth(24, { from: 4, to: 10 })).toContain('- 48px');
+  });
+
+  it('lets the notes grow with the frets', () => {
+    const share = (css: string) => Number(/\* ([\d.]+)/.exec(css)?.[1]);
+    expect(share(maxDot(24, { from: 4, to: 10 }))).toBeGreaterThan(share(maxDot(24)) * 3);
   });
 });

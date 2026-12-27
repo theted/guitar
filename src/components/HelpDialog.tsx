@@ -214,6 +214,12 @@ const HelpDialog: React.FC<HelpDialogProps> = ({ open, onClose }) => {
                 ['Phrase strip', <>Above the controls: every note of the phrase in order. It lights the note playing, outlines the next one and scrolls along.</>],
                 ['On the neck', <>The string moves from the fret being played. The note playing glows brightest, and the ones before it fade behind it as a trail. A ring closes in on the next note and lands as it plays, so you see where your hand goes next, and when.</>],
               ]} />
+              <P>
+                <B>Stand view</B>, at the top right or <Kbd>F</Kbd>, is for reading from a music stand: the
+                neck fills the screen, zooms in on the position you've picked, and the screen stays on.
+                The arrow at the bottom right brings the other controls back; <Kbd>Esc</Kbd> leaves. A
+                phone turned on its side goes there by itself.
+              </P>
               <P>What lights up, how long it glows and its colour ({GLOW_COLORS.length} to choose from, or any other) are in Settings.</P>
             </Section>
 

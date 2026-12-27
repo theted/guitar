@@ -83,3 +83,15 @@ describe('Transport while practising a chord', () => {
     expect(screen.getByRole('combobox', { name: 'Pattern' })).toBeInTheDocument();
   });
 });
+
+describe('Transport in stand view', () => {
+  it('shows play and the tempo, and the rest when asked', () => {
+    setFormState({ selectedPosition: null, selectedChordDegree: null });
+    render(<Transport isPlaying={false} onTogglePlay={() => {}} compact />);
+    expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Faster' }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('combobox', { name: 'Pattern' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'More playback controls' }));
+    expect(screen.getByRole('combobox', { name: 'Pattern' })).toBeInTheDocument();
+  });
+});

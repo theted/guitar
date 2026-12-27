@@ -161,6 +161,8 @@ export const stopVoicesStartingAfter = (time: number): void => {
 };
 
 export const stopAllAudio = (): void => {
+  // Nothing to stop: don't open the audio device just to read its clock
+  if (activeVoices.size === 0) return;
   const now = getCurrentTime();
   activeVoices.forEach((voice) => {
     try { voice.stop(now); } catch { /* noop */ }

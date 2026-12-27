@@ -1,15 +1,18 @@
 import React from 'react';
+import cx from 'classnames';
 import Guitar from '@/components/guitar/Guitar';
 import Header from '@/components/Header';
 import Transport from '@/components/Transport';
 import ControlsPanel from '@/components/controls/ControlsPanel';
 import HelpDialog from '@/components/HelpDialog';
-import { useFormStore } from '@/store';
+import { setFormState, useFormStore } from '@/store';
 import { toneAnimationManager } from '@/lib/tone-animation';
 import { ensureAudioInitialized, setMasterVolume, setReverbLevel, REVERB_LEVELS } from '@/audio';
 import { usePlayback } from '@/hooks/usePlayback';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { useShareableUrl } from '@/hooks/useShareableUrl';
+import { useStandView } from '@/hooks/useStandView';
+import { useWakeLock } from '@/hooks/useWakeLock';
 
 const App: React.FC = () => {
   const [panelOpen, setPanelOpen] = React.useState(false);
@@ -58,18 +61,36 @@ const App: React.FC = () => {
 
   const { isPlaying, togglePlay, stopAllPlayback, playNote, strumChord, events, maxOctaves } = usePlayback();
 
-  useKeyboardShortcuts({ togglePlay, stop: stopAllPlayback, panelOpen: panelOpen || helpOpen, openHelp });
+  const { stand, short } = useStandView();
+  // Both hands are on the guitar: nobody is there to touch the screen awake
+  useWakeLock(stand || isPlaying);
+  const toggleStand = React.useCallback(() => {
+    setFormState({ standView: !useFormStore.getState().standView });
+  }, []);
+  // Esc stops the music; with nothing playing it leaves the stand view
+  const escape = React.useCallback(() => {
+    if (!isPlaying) setFormState({ standView: false });
+    stopAllPlayback();
+  }, [isPlaying, stopAllPlayback]);
+
+  useKeyboardShortcuts({ togglePlay, stop: escape, panelOpen: panelOpen || helpOpen, openHelp, toggleStand });
   useShareableUrl();
 
   return (
-    <div className="flex h-dvh flex-col">
+    <div className={cx('flex h-dvh flex-col', stand && 'stand')}>
       {/* A size container: the neck's strings share out its height (index.css) */}
       <main className="view min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex min-h-full max-w-[1680px] flex-col gap-5 px-4 pb-5 sm:px-6">
-          <Header onOpenSettings={() => setPanelOpen(true)} onOpenHelp={openHelp} />
+        <div className={cx('mx-auto flex min-h-full max-w-[1680px] flex-col px-4 sm:px-6', stand ? 'gap-2 pb-3' : 'gap-5 pb-5')}>
+          <Header
+            onOpenSettings={() => setPanelOpen(true)}
+            onOpenHelp={openHelp}
+            stand={stand}
+            // A phone on its side is always in stand view: there's nothing to toggle
+            onToggleStand={short ? undefined : toggleStand}
+          />
           {/* The neck sits in the middle of whatever room is left */}
           <div className="flex flex-1 flex-col justify-center">
-            <Guitar onPlayNote={playNote} onStrumChord={strumChord} events={events} />
+            <Guitar onPlayNote={playNote} onStrumChord={strumChord} events={events} stand={stand} />
           </div>
         </div>
       </main>
@@ -79,6 +100,7 @@ const App: React.FC = () => {
         onTogglePlay={togglePlay}
         events={events}
         maxOctaves={maxOctaves}
+        compact={stand}
       />
 
       <ControlsPanel

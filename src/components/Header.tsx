@@ -1,5 +1,6 @@
 import React from 'react';
-import { Check, CircleHelp, Link2, SlidersHorizontal } from 'lucide-react';
+import cx from 'classnames';
+import { Check, CircleHelp, Link2, Maximize2, Minimize2, SlidersHorizontal } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { Picker } from '@/components/ui/select';
 import ScaleLegend from '@/components/guitar/ScaleLegend';
@@ -17,6 +18,9 @@ import { pretty } from '@/lib/notation';
 type HeaderProps = {
   onOpenSettings: () => void;
   onOpenHelp?: () => void;
+  /** Stand view: one thin row, leaving the screen to the neck */
+  stand?: boolean;
+  onToggleStand?: () => void;
 };
 
 // A scale without diatonic chords drops the chord selection, rather than
@@ -28,7 +32,7 @@ const scaleChange = (tone: string, scale: ScaleName) =>
 
 // Everything about *what* is on the neck: the key, the scale, and the notes
 // that make it up. The title is the scale picker itself.
-const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenHelp }) => {
+const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenHelp, stand = false, onToggleStand }) => {
   const { scale, tone, tuningName, strings } = useFormStore(useShallow((state) => ({
     scale: state.scale,
     tone: state.tone,
@@ -56,6 +60,73 @@ const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenHelp }) => {
 
   const utility = 'inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm text-ink-2 transition-colors hover:bg-surface hover:text-ink';
 
+  // The words go where the keys share the row and there isn't room for both
+  const word = 'hidden sm:inline min-[75rem]:hidden min-[85rem]:inline';
+
+  const standButton = onToggleStand && (
+    <button
+      type="button"
+      onClick={onToggleStand}
+      className={utility}
+      aria-label="Stand view"
+      aria-pressed={stand}
+      title={stand ? 'Back to the whole page (F)' : 'Fill the screen with the neck, to read from a music stand (F)'}
+      aria-keyshortcuts="F"
+    >
+      {stand ? <Minimize2 className="h-4 w-4" aria-hidden /> : <Maximize2 className="h-4 w-4" aria-hidden />}
+      {!stand && <span className={word}>Stand view</span>}
+    </button>
+  );
+  const settingsButton = (
+    <button
+      type="button"
+      onClick={onOpenSettings}
+      className={utility}
+      aria-label="Instrument and display settings"
+    >
+      {!stand && (
+        <span className="hidden sm:inline">
+          {tuningName} tuning, {strings} strings
+        </span>
+      )}
+      <SlidersHorizontal className="h-4 w-4" aria-hidden />
+    </button>
+  );
+  const title = (
+    <h1
+      className={cx(
+        'type-title flex min-w-0 items-baseline gap-[0.28em]',
+        stand ? 'text-[1.5rem]' : 'text-[clamp(2.1rem,4.6vw,3.6rem)]'
+      )}
+    >
+      <span title={titleTonic !== keyLabel(tone) ? `Written as ${titleTonic}, the usual name for this scale from ${keyLabel(tone)}` : undefined}>
+        {titleTonic}
+      </span>
+      <Picker
+        variant="title"
+        value={scale}
+        onValueChange={(v) => setFormState(scaleChange(tone, v as ScaleName))}
+        groups={SCALE_GROUP_OPTIONS}
+        aria-label="Scale"
+        title="Change scale"
+        className={stand ? 'text-[1.5rem]' : undefined}
+      />
+    </h1>
+  );
+
+  if (stand) {
+    return (
+      <header className="flex items-center gap-x-6 pt-1.5">
+        {title}
+        <ScaleLegend />
+        <div className="ml-auto flex shrink-0 items-center">
+          {settingsButton}
+          {standButton}
+        </div>
+      </header>
+    );
+  }
+
   return (
     <header className="flex flex-col gap-4 pt-3">
       <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
@@ -63,7 +134,7 @@ const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenHelp }) => {
           Guitar Scale Finder
         </span>
         {/* Beside the name when there's room, under it when there isn't */}
-        <KeyStrip className="max-[1199px]:order-last" />
+        <KeyStrip className="max-[75rem]:order-last" />
         <div className="ml-auto flex items-center gap-1">
           {onOpenHelp && (
             <button
@@ -75,7 +146,7 @@ const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenHelp }) => {
               aria-keyshortcuts="?"
             >
               <CircleHelp className="h-4 w-4" aria-hidden />
-              <span className="hidden sm:inline">Help</span>
+              <span className={word}>Help</span>
             </button>
           )}
           <button
@@ -86,38 +157,17 @@ const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenHelp }) => {
             title="Copy a link to this key, scale, pattern and tempo"
           >
             {copied ? <Check className="h-4 w-4" aria-hidden /> : <Link2 className="h-4 w-4" aria-hidden />}
-            <span className="hidden sm:inline" aria-live="polite">{copied ? 'Link copied' : 'Copy link'}</span>
+            <span className={word} aria-live="polite">{copied ? 'Link copied' : 'Copy link'}</span>
           </button>
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            className={utility}
-            aria-label="Instrument and display settings"
-          >
-            <span className="hidden sm:inline">
-              {tuningName} tuning, {strings} strings
-            </span>
-            <SlidersHorizontal className="h-4 w-4" aria-hidden />
-          </button>
+          {standButton}
+          {settingsButton}
         </div>
       </div>
 
       {/* The scale's name, then its notes: one thing, read left to right. The
           notes are drawn as on the neck, so they are its colour key too. */}
       <div className="flex flex-wrap items-center gap-x-10 gap-y-3">
-        <h1 className="type-title flex min-w-0 items-baseline gap-[0.28em] text-[clamp(2.1rem,4.6vw,3.6rem)]">
-          <span title={titleTonic !== keyLabel(tone) ? `Written as ${titleTonic}, the usual name for this scale from ${keyLabel(tone)}` : undefined}>
-            {titleTonic}
-          </span>
-          <Picker
-            variant="title"
-            value={scale}
-            onValueChange={(v) => setFormState(scaleChange(tone, v as ScaleName))}
-            groups={SCALE_GROUP_OPTIONS}
-            aria-label="Scale"
-            title="Change scale"
-          />
-        </h1>
+        {title}
         <ScaleLegend />
         {wide && <LabelPicker className="ml-auto" />}
       </div>

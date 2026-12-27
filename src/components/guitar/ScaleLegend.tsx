@@ -36,7 +36,7 @@ const ScaleLegend: React.FC = () => {
   );
 
   return (
-    <ol className="flex flex-wrap gap-x-1.5 gap-y-2" aria-label="Notes in the scale" data-colors={noteColors}>
+    <ol className="legend flex flex-wrap gap-x-1.5 gap-y-2" aria-label="Notes in the scale" data-colors={noteColors}>
       {pitchClasses.map((pc, index) => (
         <ScaleDegree
           key={pc}

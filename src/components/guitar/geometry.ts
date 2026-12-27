@@ -47,21 +47,39 @@ export const widthShare = (frets: number, from: number, to: number): number => {
 
 /** Page margin and the open lane, which the frets don't get */
 const PAGE_MAX_PX = 1680;
-const BESIDE_FRETS_PX = 48 + OPEN_LANE_PX;
-/** Largest dot that still reads as a dot */
+const PAGE_MARGIN_PX = 48;
+/** Largest dot that still reads as a dot: with the whole neck in view, and close up */
 const DOT_MAX_PX = 46;
+const ZOOMED_DOT_MAX_PX = 88;
+
+/** The part of the neck in view when zoomed in; fret 0 is the open strings */
+export type FretWindow = { from: number; to: number };
+
+/** Width of the page's container, less its margins and the open lane where it shows */
+const fretRoom = (openLane: boolean): string =>
+  `(min(100cqw, ${PAGE_MAX_PX}px) - ${PAGE_MARGIN_PX + (openLane ? OPEN_LANE_PX : 0)}px)`;
 
 /**
  * Widest a note's dot can be without touching its neighbours on the narrowest
- * fret, as a CSS length: fixed while the neck scrolls, and growing with the
- * page (a size container) once all of it fits.
+ * fret in view, as a CSS length: fixed while the neck scrolls, and growing with
+ * the page (a size container) once all of it fits.
  */
-export const maxDot = (frets: number): string => {
-  const last = Math.max(1, frets);
-  const share = widthShare(last, last, last);
-  const fret = `(min(100cqw, ${PAGE_MAX_PX}px) - ${BESIDE_FRETS_PX}px) * ${share.toFixed(5)}`;
-  return `clamp(${minFretPx(last) - 3}px, ${fret} - 5px, ${DOT_MAX_PX}px)`;
+export const maxDot = (frets: number, zoom: FretWindow | null = null): string => {
+  const last = Math.max(1, zoom?.to ?? frets);
+  const share = widthShare(frets, last, last) / widthShare(frets, zoom?.from ?? 1, last);
+  const room = fretRoom((zoom?.from ?? 0) === 0);
+  return `clamp(${minFretPx(last) - 3}px, ${room} * ${share.toFixed(5)} - 5px, ${zoom ? ZOOMED_DOT_MAX_PX : DOT_MAX_PX}px)`;
 };
+
+/** How wide the whole neck is, as a CSS length, when just the frets in `zoom` fill the page */
+export const zoomedWidth = (frets: number, zoom: FretWindow): string =>
+  `calc(${fretRoom(zoom.from === 0)} / ${widthShare(frets, zoom.from, zoom.to).toFixed(5)} + ${OPEN_LANE_PX}px)`;
+
+/** A practice position with a fret to spare on either side */
+export const aroundPosition = (lowFret: number, highFret: number, frets: number): FretWindow => ({
+  from: Math.max(0, lowFret - 1),
+  to: Math.min(frets, highFret + 1),
+});
 
 // String gauges follow the pitch a string is tuned to, as they do on a real
 // instrument: a set of tens runs from .010 (E4) to .046 (E2), a bass from .045
