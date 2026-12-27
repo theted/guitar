@@ -56,7 +56,7 @@ export const Picker: React.FC<PickerProps> = ({
       aria-label={ariaLabel}
       title={title}
       className={cn(
-        "inline-flex min-w-0 items-center justify-between outline-none transition-colors disabled:opacity-40",
+        "inline-flex min-w-0 items-center justify-between transition-colors disabled:opacity-40",
         TRIGGER[variant],
         className
       )}
