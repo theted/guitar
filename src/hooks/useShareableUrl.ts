@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { setFormState, useFormStore, type FormState } from "@/store";
-import { KEYS, PHRASE_MODE_GROUPS, scales, clampTempo, type KeyName, type PhraseMode, type ScaleName } from "@/constants";
+import { KEYS, PHRASE_MODE_GROUPS, scales, clampTempo, type KeyName, type PhraseMode } from "@/constants";
+import { hasOwn } from "@/lib/own";
 
 // The part of the setup worth sharing: what to practise, not how the neck is
 // drawn. Kept in the URL hash so a copied link opens the same exercise.
@@ -25,7 +26,7 @@ export const readUrlHash = (hash: string): Partial<Shared> => {
   const key = params.get("key");
   if (key && (KEYS as readonly string[]).includes(key)) shared.tone = key as KeyName;
   const scale = params.get("scale");
-  if (scale && scale in scales) shared.scale = scale as ScaleName;
+  if (hasOwn(scales, scale)) shared.scale = scale;
   const pattern = params.get("pattern");
   if (pattern && PATTERNS.has(pattern)) shared.phraseMode = pattern as PhraseMode;
   const bpm = Number(params.get("bpm"));

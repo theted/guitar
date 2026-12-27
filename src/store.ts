@@ -4,6 +4,7 @@ import { DEFAULTS, ScaleName, TuningName, KeyName, PhraseMode, ArpShape, scales,
 import { SoundType } from './audio';
 import { SOUND_PRESETS } from './audio/presets';
 import { REVERB_LEVELS, type ReverbSetting } from './audio/effects';
+import { hasOwn } from './lib/own';
 
 /** What the dots on the neck say; 'chord' names them from the selected chord's root */
 export type LabelMode = 'note' | 'degree' | 'interval' | 'chord';
@@ -166,20 +167,20 @@ export const migrateFormState = (persisted: unknown): FormState => {
 
   const state = { ...initial, ...(known as Partial<FormState>) };
   const scale = state.scale as string;
-  if (scale in LEGACY_SCALE_NAMES) {
+  if (hasOwn(LEGACY_SCALE_NAMES, scale)) {
     state.scale = LEGACY_SCALE_NAMES[scale];
-  } else if (!(scale in scales)) {
+  } else if (!hasOwn(scales, scale)) {
     state.scale = DEFAULTS.SCALE;
   }
   const tuningName = state.tuningName as string;
-  if (tuningName in LEGACY_TUNING_NAMES) {
+  if (hasOwn(LEGACY_TUNING_NAMES, tuningName)) {
     state.tuningName = LEGACY_TUNING_NAMES[tuningName];
     if (tuningName === 'Russian') state.strings = tunings['Russian 7-String'].length;
-  } else if (!(tuningName in tunings)) {
+  } else if (!hasOwn(tunings, tuningName)) {
     state.tuningName = DEFAULTS.TUNING;
   }
   const tone = state.tone as string;
-  if (tone in LEGACY_KEY_NAMES) {
+  if (hasOwn(LEGACY_KEY_NAMES, tone)) {
     state.tone = LEGACY_KEY_NAMES[tone];
   } else if (!(KEYS as readonly string[]).includes(tone)) {
     state.tone = DEFAULTS.KEY;
@@ -206,11 +207,11 @@ export const sanitizeFormState = (state: FormState): FormState => {
   const valid = <K extends keyof FormState>(key: K, ok: boolean) => {
     if (!ok) clean[key] = initial[key];
   };
-  valid('scale', typeof clean.scale === 'string' && clean.scale in scales);
-  valid('tuningName', typeof clean.tuningName === 'string' && clean.tuningName in tunings);
+  valid('scale', hasOwn(scales, clean.scale));
+  valid('tuningName', hasOwn(tunings, clean.tuningName));
   valid('tone', (KEYS as readonly string[]).includes(clean.tone));
   valid('phraseMode', PHRASE_MODES.has(clean.phraseMode));
-  valid('soundType', typeof clean.soundType === 'string' && clean.soundType in SOUND_PRESETS);
+  valid('soundType', hasOwn(SOUND_PRESETS, clean.soundType));
   valid('labelMode', LABEL_MODES.has(clean.labelMode));
   valid('arpShape', ARP_SHAPE_VALUES.has(clean.arpShape));
   valid('flashMode', FLASH_MODES.has(clean.flashMode));
