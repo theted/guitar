@@ -37,6 +37,16 @@ Guitar Scale Finder is a React-based educational tool that helps guitarists visu
 - A metronome that clicks on every note, or every 2, 3 or 4 notes, and an optional four-click count-in
 - Loop mode, swing feel, descending runs, 1–5 octave range
 
+### Backing
+
+![A blues over a 12-bar backing: the notes of A7 on the neck, rings growing where D7's will be, and the chart with its first bar lit](docs/backing.png)
+
+- Chords to solo over, strummed, held or picked by a guitar with a bass under it, at 40–240 beats a minute
+- 15 progressions that follow the key and scale, from four-chord songs to the 12-bar blues, or write your own
+  chart of up to 16 bars
+- The chord being played lights up on the neck, and rings grow where the next one's new notes will be
+- For the seven-note scales, the blues (over seventh chords) and the five-note scales
+
 ### Instrument configuration
 - 28 tuning presets: standard, drop, open, DADGAD, extended range, bass
 - 1–12 strings, 1–36 frets
@@ -46,7 +56,7 @@ Guitar Scale Finder is a React-based educational tool that helps guitarists visu
   electric, palm-muted, fingerstyle and picked bass, plus keys, orchestral
   and synth voices
 - Picking a tuning sets its string count, and bass tunings sit an octave below guitar
-- Copy a link to the current key, scale, pattern and tempo
+- Copy a link to the current key and scale, with the pattern or the backing's chart and its tempo
 - One shared room reverb that every note rings into, with a Room setting
   (off / low / normal / high)
 
@@ -67,6 +77,7 @@ Guitar Scale Finder is a React-based educational tool that helps guitarists visu
 - `Escape` — stop
 - `↑` / `↓` — tempo
 - `←` / `→` — previous / next key
+- `B` — play a phrase or the backing
 - `F` — stand view
 - `?` — help
 - On the neck (Tab to it): arrows move between frets and strings, `Enter` plays
@@ -120,6 +131,14 @@ On a phone, the chevron next to the pattern opens the rest of the playback contr
   scale becomes hollow rings
 - Pick a numbered **Position**: everything outside the box becomes hollow rings, the neck scrolls to it,
   and Play steps through it one fret at a time, lighting exactly the fret to play
+
+### Soloing over a backing
+
+1. Flip the switch in the bottom bar from **Phrase** to **Backing** (or press `B`)
+2. Pick a **Progression**, or **Clear** the chart and tap the chords under the neck to write one
+3. Press play: the neck shows the notes of each chord as it comes round. Land on one as the chord changes
+4. Add a **Position** to stay in one box while the chords move
+5. Copy the link to send the chart to somebody
 
 ### Practice tips
 
