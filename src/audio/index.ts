@@ -8,6 +8,7 @@ export {
   getAudioContext,
   ensureAudioInitialized,
   getCurrentTime,
+  getHeardTime,
   stopAllAudio,
   stopVoicesStartingAfter,
   setMasterVolume,

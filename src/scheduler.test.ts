@@ -3,11 +3,13 @@ import { scheduler, type PlaybackEvent } from "./scheduler";
 
 const audio = vi.hoisted(() => ({
   currentTime: 0,
+  outputLatency: 0,
   playSemitoneAt: vi.fn(),
 }));
 
 vi.mock("./audio", () => ({
   getCurrentTime: () => audio.currentTime,
+  getHeardTime: () => audio.currentTime - audio.outputLatency,
   playSemitoneAt: audio.playSemitoneAt,
 }));
 
@@ -17,6 +19,7 @@ describe("AudioScheduler", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     audio.currentTime = 0;
+    audio.outputLatency = 0;
     audio.playSemitoneAt.mockReset();
     vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) =>
       window.setTimeout(() => callback(audio.currentTime * 1000), 16) as unknown as number
@@ -110,6 +113,25 @@ describe("AudioScheduler", () => {
     scheduler.startPhraseSession(events(event), onUiNote, "sine");
 
     expect(onUiNote).toHaveBeenCalledWith(7, 250, event);
+  });
+
+  it("lights a note when it is heard, not when it leaves the audio context", () => {
+    // Bluetooth headphones: a quarter of a second behind the context's clock
+    audio.outputLatency = 0.25;
+    audio.currentTime = 5;
+    const onUiNote = vi.fn();
+    scheduler.startPhraseSession(
+      events({ abs: 7, startTimeSec: 5.03, durSec: 0.2, index: 0 }),
+      onUiNote,
+      "sine"
+    );
+
+    audio.currentTime = 5.1;
+    vi.advanceTimersByTime(16);
+    expect(onUiNote).not.toHaveBeenCalled();
+    audio.currentTime = 5.28;
+    vi.advanceTimersByTime(16);
+    expect(onUiNote).toHaveBeenCalledTimes(1);
   });
 
   it("picks up at the note playing after minutes in a background tab", () => {

@@ -13,6 +13,7 @@ vi.mock('@/audio', () => ({
   stopAllAudio: vi.fn(),
   stopVoicesStartingAfter: vi.fn(),
   getCurrentTime: vi.fn(() => audioNow),
+  getHeardTime: vi.fn(() => audioNow),
 }));
 vi.mock('@/scheduler', () => ({
   scheduler: {

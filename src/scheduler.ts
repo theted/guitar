@@ -5,13 +5,14 @@
  *    rolling SCHEDULE_AHEAD_SEC window. This keeps the AudioContext graph small and
  *    prevents glitching under heavy load (previously, all notes were scheduled at once).
  *
- * 2. UI callbacks (visual highlights): uses `requestAnimationFrame` and
- *    `AudioContext.currentTime` to fire exactly when the audio is playing,
- *    regardless of main-thread load.
+ * 2. UI callbacks (visual highlights): uses `requestAnimationFrame` and the time
+ *    being heard (`getHeardTime`: the audio clock less the output latency) to
+ *    fire exactly when the note reaches the listener, regardless of
+ *    main-thread load.
  *
  * Based on Chris Wilson's "A Tale of Two Clocks" scheduling pattern.
  */
-import { getCurrentTime, playSemitoneAt, SoundType } from './audio';
+import { getCurrentTime, getHeardTime, playSemitoneAt, SoundType } from './audio';
 import {
   AUDIO_LOOKAHEAD_SEC,
   RAF_EPSILON_SEC,
@@ -157,12 +158,12 @@ class AudioScheduler {
   }
 
   /**
-   * Fire UI callbacks when AudioContext.currentTime reaches each event's scheduled
-   * time (within RAF_EPSILON_SEC tolerance). Runs on requestAnimationFrame so visual
-   * updates are always in sync with the display refresh.
+   * Fire UI callbacks when each event is heard (within RAF_EPSILON_SEC tolerance).
+   * Runs on requestAnimationFrame so visual updates are always in sync with the
+   * display refresh.
    */
   private _uiRaf(session: PhraseSession): void {
-    const now = getCurrentTime();
+    const now = getHeardTime();
 
     for (;;) {
       if (session.nextUiIdx >= session.events.length) {
@@ -254,7 +255,7 @@ class AudioScheduler {
   private _ensureLegacyRaf(s: Session): void {
     if (s.rafId != null) return;
     const step = () => {
-      const now = getCurrentTime();
+      const now = getHeardTime();
       while (s.uiEvents.length && now + RAF_EPSILON_SEC >= s.uiEvents[0].timeSec) {
         const evt = s.uiEvents.shift()!;
         try { s.onUiNote(evt.abs, Math.round(evt.durSec * 1000)); } catch { /* noop */ }

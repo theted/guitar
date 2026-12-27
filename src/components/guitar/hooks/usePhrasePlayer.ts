@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { scheduler } from "@/scheduler";
-import { getCurrentTime, SoundType, stopAllAudio, stopVoicesStartingAfter } from "@/audio";
+import { getCurrentTime, getHeardTime, SoundType, stopAllAudio, stopVoicesStartingAfter } from "@/audio";
 import { AUDIO_LOOKAHEAD_SEC } from "@/constants";
 import type { PlayNoteFn } from "@/hooks/usePlayback";
 import type { PhraseEvent } from "./usePhraseEvents";
@@ -147,7 +147,7 @@ export const usePhrasePlayer = ({
 
     if (!loop) {
       const last = events[events.length - 1];
-      const endsInMs = (base + last.startTimeSec + last.durSec - getCurrentTime()) * 1000;
+      const endsInMs = (base + last.startTimeSec + last.durSec - getHeardTime()) * 1000;
       endTimerRef.current = window.setTimeout(() => {
         if (playSessionRef.current !== session) return;
         // Played to the end: the last notes ring out rather than being cut

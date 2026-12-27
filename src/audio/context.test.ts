@@ -65,3 +65,20 @@ describe('reverb return bus', () => {
     expect(audio.getReverbLevel()).toBe(1);
   });
 });
+
+describe('getHeardTime', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it.each([
+    [0.2, 9.8],
+    // Not reported, or nonsense
+    [undefined, 10],
+    [Number.NaN, 10],
+    [30, 9],
+  ])('is the clock less an output latency of %s', async (outputLatency, heard) => {
+    vi.stubGlobal('AudioContext', class { currentTime = 10; outputLatency = outputLatency; });
+    vi.resetModules();
+    const audio: Context = await import('./context');
+    expect(audio.getHeardTime()).toBeCloseTo(heard, 6);
+  });
+});
