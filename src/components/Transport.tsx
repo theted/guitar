@@ -221,6 +221,8 @@ const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events =
         >
           <ChevronUp className={cx('h-4 w-4 transition-transform', expanded && 'rotate-180')} />
         </button>
+        {/* On a phone the first row stays as it was, and the rest opens under it */}
+        {expanded && <div className="-mt-3 basis-full sm:hidden" />}
 
         {!activePosition && (
           <Control label="Octaves" className={more}>

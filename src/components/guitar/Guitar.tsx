@@ -25,6 +25,8 @@ type Props = {
   stand?: boolean;
 };
 
+const scrollBehavior = (): ScrollBehavior => (useFormStore.getState().reduceAnimations ? "auto" : "smooth");
+
 // How the scale is shown on the neck, and the neck itself.
 const Guitar: React.FC<Props> = ({ onPlayNote, onStrumChord, events, stand = false }) => {
   const { lowAtBottom, leftHanded } = useFormStore(useShallow((state) => ({
@@ -37,8 +39,18 @@ const Guitar: React.FC<Props> = ({ onPlayNote, onStrumChord, events, stand = fal
 
   const wide = useMediaQuery(WIDE);
 
-  // Picking a position brings it into view when the neck is scrolled sideways
   const scrollRef = React.useRef<HTMLDivElement | null>(null);
+
+  // On a phone the positions and chords are picked from below the neck, which
+  // may have scrolled away: bring it back to show what was picked
+  const selectedChordDegree = useFormStore((state) => state.selectedChordDegree);
+  const selectedPosition = useFormStore((state) => state.selectedPosition);
+  React.useEffect(() => {
+    if (selectedChordDegree == null && selectedPosition == null) return;
+    scrollRef.current?.scrollIntoView?.({ block: "nearest", behavior: scrollBehavior() });
+  }, [selectedChordDegree, selectedPosition]);
+
+  // Picking a position brings it into view when the neck is scrolled sideways
   const { activePosition } = useScalePositions();
   const lowFret = activePosition?.lowFret;
   // Read from across the room, only the frets being played matter
@@ -58,7 +70,7 @@ const Guitar: React.FC<Props> = ({ onPlayNote, onStrumChord, events, stand = fal
     const box = scroller.getBoundingClientRect();
     const target = fret.getBoundingClientRect();
     const left = leftHanded ? target.right - box.right + leadIn : target.left - box.left - leadIn;
-    scroller.scrollBy({ left, behavior: "smooth" });
+    scroller.scrollBy({ left, behavior: scrollBehavior() });
   }, [firstShown, leadIn, leftHanded]);
 
   return (
