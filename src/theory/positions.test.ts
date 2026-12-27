@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { getScalePositions, getStringBaseNotes, type PositionNote } from "./positions";
 import { getScalePitchClasses, keyToOffset } from "@/music";
-import { scales, tones, tunings, concertOctave, type TuningName } from "@/constants";
+import { scales, tones, tunings, unisonTunings, concertOctave, type TuningName } from "@/constants";
 
 // Standard tuning E2 A2 D3 G3 B3 E4, abs semitones relative to E4 = 0
 const STANDARD = [-24, -19, -14, -9, -5, 0];
@@ -197,9 +197,8 @@ describe("getStringBaseNotes — every tuning at real pitch", () => {
     "All Fourths": "E2 A2 D3 G3 C4 F4",
     "New Standard": "C2 G2 D3 A3 E4 G4",
     "Russian 7-String": "D2 G2 B2 D3 G3 B3 D4",
-    // Six unison-class strings can only be stacked an octave apart under the
-    // strictly-ascending contract, so this one spans five octaves
-    Ostrich: "D-1 D0 D1 D2 D3 D4",
+    // Strings in unison: stacked by pitch class alone they'd run down to D-1
+    Ostrich: "D2 D2 D3 D3 D4 D4",
     DEAD: "D1 E1 A1 D2",
   };
 
@@ -210,7 +209,7 @@ describe("getStringBaseNotes — every tuning at real pitch", () => {
   for (const [name, pitches] of Object.entries(expected) as [TuningName, string][]) {
     it(`puts ${name} at ${pitches}`, () => {
       const tuning = tunings[name];
-      const base = getStringBaseNotes(tuning, tuning.length, concertOctave(name));
+      const base = getStringBaseNotes(tuning, tuning.length, concertOctave(name), unisonTunings[name]);
       expect(base.map(pitchName).join(" ")).toBe(pitches);
     });
   }
@@ -224,6 +223,28 @@ describe("getStringBaseNotes — every tuning at real pitch", () => {
     expect(top("D Standard")).toEqual([-26, -2]); // D2, D4
     expect(top("A Standard")).toEqual([-31, -7]); // A1, A3
     expect(top("Bass Standard")).toEqual([-36, -21]); // E1, G2
+  });
+
+  it("keeps every tuning audible: no string below a five-string bass's low B", () => {
+    for (const name of Object.keys(tunings) as TuningName[]) {
+      const [lowest] = getStringBaseNotes(tunings[name], tunings[name].length, concertOctave(name), unisonTunings[name]);
+      expect(lowest, name).toBeGreaterThanOrEqual(-41); // B0
+    }
+  });
+
+  it("drops and adds strings around unisons, always sorted low to high", () => {
+    const ostrich = (strings: number) =>
+      getStringBaseNotes(tunings.Ostrich, strings, 4, unisonTunings.Ostrich).map(pitchName).join(" ");
+    expect(ostrich(3)).toBe("D3 D4 D4");
+    expect(ostrich(7)).toBe("D1 D2 D2 D3 D3 D4 D4");
+  });
+
+  it("gives unison strings one box path without repeating a pitch", () => {
+    const base = getStringBaseNotes(tunings.Ostrich, 6, 4, unisonTunings.Ostrich);
+    for (const position of getScalePositions({ stringBaseNotes: base, frets: 12, keyOffset: 10, scalePcs: getScalePitchClasses([2, 2, 1, 2, 2, 2, 1]) })) {
+      const path = position.notes.map((note) => note.abs);
+      expect(path).toEqual([...new Set(path)].sort((a, b) => a - b));
+    }
   });
 
   it("keeps a whole tuning's shape when only the octave changes", () => {

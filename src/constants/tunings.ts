@@ -1,6 +1,7 @@
 // Tunings are pitch classes only; the renderer stacks each string in the
 // octave below its neighbor, so tunings that differ from another one purely
 // by octave (Nashville, baritone) are not representable and are not listed.
+// Tunings with unison strings say where each one sits in `unisonTunings`.
 export const tunings = {
   // Standard tunings
   Standard: ["e", "a", "d", "g", "b", "e"],
@@ -50,6 +51,17 @@ export const tunings = {
 } as const;
 
 export type TuningName = keyof typeof tunings;
+
+/**
+ * How far each string sits below the top one, in semitones, low string first,
+ * for tunings with strings in unison. Stacking those by pitch class would put
+ * every repeat an octave further down: Ostrich's low string came out at 9 Hz.
+ * Ostrich is one note in three octaves, here in the pairs that ask least of a
+ * standard set of strings (D2 D2 D3 D3 D4 D4).
+ */
+export const unisonTunings: Partial<Record<TuningName, readonly number[]>> = {
+  Ostrich: [-24, -24, -12, -12, 0, 0],
+};
 
 export type Instrument = "guitar" | "bass";
 

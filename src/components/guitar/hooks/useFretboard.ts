@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { getStringBaseNotes, getFretboardRange } from "@/theory/positions";
-import { tunings } from "@/constants";
+import { tunings, unisonTunings } from "@/constants";
 import { useFormStore } from "@/store";
 
 export type Fretboard = {
@@ -30,7 +30,7 @@ export const useFretboard = (): Fretboard => {
   );
 
   return useMemo(() => {
-    const baseNotes = getStringBaseNotes(tunings[tuningName], strings, startOctave);
+    const baseNotes = getStringBaseNotes(tunings[tuningName], strings, startOctave, unisonTunings[tuningName]);
     return { baseNotes, frets, ...getFretboardRange(baseNotes, frets) };
   }, [tuningName, strings, frets, startOctave]);
 };
