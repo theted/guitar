@@ -67,13 +67,15 @@ const App: React.FC = () => {
   const toggleStand = React.useCallback(() => {
     setFormState({ standView: !useFormStore.getState().standView });
   }, []);
+  // A phone on its side is always in stand view: there's nothing to toggle
+  const onToggleStand = short ? undefined : toggleStand;
   // Esc stops the music; with nothing playing it leaves the stand view
   const escape = React.useCallback(() => {
-    if (!isPlaying) setFormState({ standView: false });
+    if (!isPlaying && !short) setFormState({ standView: false });
     stopAllPlayback();
-  }, [isPlaying, stopAllPlayback]);
+  }, [isPlaying, short, stopAllPlayback]);
 
-  useKeyboardShortcuts({ togglePlay, stop: escape, panelOpen: panelOpen || helpOpen, openHelp, toggleStand });
+  useKeyboardShortcuts({ togglePlay, stop: escape, panelOpen: panelOpen || helpOpen, openHelp, toggleStand: onToggleStand });
   useShareableUrl();
 
   return (
@@ -85,8 +87,7 @@ const App: React.FC = () => {
             onOpenSettings={() => setPanelOpen(true)}
             onOpenHelp={openHelp}
             stand={stand}
-            // A phone on its side is always in stand view: there's nothing to toggle
-            onToggleStand={short ? undefined : toggleStand}
+            onToggleStand={onToggleStand}
           />
           {/* The neck sits in the middle of whatever room is left */}
           <div className="flex flex-1 flex-col justify-center">

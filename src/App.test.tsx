@@ -28,6 +28,25 @@ describe("App stand view", () => {
     expect(container.querySelector(".stand")).toBeNull();
   });
 
+  it("leaves the choice alone on a screen too short for anything else", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("max-height"), addEventListener: () => {}, removeEventListener: () => {},
+    }));
+    try {
+      const { container } = render(<App />);
+      expect(container.querySelector(".stand")).not.toBeNull();
+      fireEvent.keyDown(window, { key: "f" });
+      expect(useFormStore.getState().standView).toBe(false);
+
+      act(() => setFormState({ standView: true }));
+      fireEvent.keyDown(window, { key: "f" });
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(useFormStore.getState().standView).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("zooms in on the position being practised", () => {
     const { container } = render(<App />);
     const width = () => container.querySelector<HTMLElement>(".neck")!.parentElement!.style.width;
