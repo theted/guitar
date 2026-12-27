@@ -81,7 +81,9 @@ export type Finger = 0 | 1 | 2 | 3 | 4;
  * whose index finger sits at `lowFret`: a finger per fret, the hand moving up
  * a fret where the string's notes ask for it (5–6–8 is 1 2 4, 6–7–9 is 1 2 4 one
  * fret up). Notes more than four frets apart are a stretch between the index
- * and the little finger, with the middle or ring finger nearest what's between.
+ * and the little finger: a note between them takes the middle or ring finger,
+ * whichever is nearer, and two take both. A chromatic run has more notes than
+ * there are fingers, so its outer ones slide a fret (1 2 3 4 4).
  *
  * @param frets    the string's frets in the box, ascending
  * @param lowFret  where the box starts
@@ -96,8 +98,12 @@ export const fingersOnString = (frets: readonly number[], lowFret: number): Fing
     const hand = Math.max(1, Math.min(low, Math.max(lowFret, high - 3)));
     return frets.map((fret) => (fret === 0 ? 0 : ((fret - hand + 1) as Finger)));
   }
+  const slides = Math.max(0, Math.floor((fretted.length - 4) / 2));
   return frets.map((fret) => {
     if (fret === 0) return 0;
+    if (fretted.length >= 4) {
+      return Math.min(4, Math.max(1, fretted.indexOf(fret) + 1 - slides)) as Finger;
+    }
     if (fret === low) return 1;
     if (fret === high) return 4;
     return fret - low <= 2 ? 2 : 3;

@@ -1,4 +1,7 @@
 import { fingersOnString, fingerSequence } from './fingering';
+import { getScalePositions, getStringBaseNotes } from './positions';
+import { concertOctave, KEYS, scales, tunings, unisonTunings, type TuningName } from '@/constants';
+import { getScalePitchClasses, keyToOffset } from '@/music';
 
 // Standard tuning, low string first: E2 A2 D3 G3 B3 E4 (abs, E4 = 0)
 const STANDARD = [-24, -19, -14, -9, -5, 0];
@@ -62,6 +65,14 @@ describe("fingersOnString", () => {
     // Three notes over five frets: a stretch
     [[5, 7, 9], 5, [1, 2, 4]],
     [[5, 8, 9], 5, [1, 3, 4]],
+    // Four notes take all four fingers, however far they stretch
+    [[5, 6, 7, 9], 5, [1, 2, 3, 4]],
+    [[5, 7, 8, 9], 5, [1, 2, 3, 4]],
+    [[5, 6, 7, 10], 5, [1, 2, 3, 4]],
+    [[5, 8, 9, 10], 5, [1, 2, 3, 4]],
+    // More notes than fingers: the outer ones slide a fret
+    [[5, 6, 7, 8, 9], 5, [1, 2, 3, 4, 4]],
+    [[5, 6, 7, 8, 9, 10], 5, [1, 1, 2, 3, 4, 4]],
     // Open strings take no finger, and the rest one per fret from the first
     [[0, 2, 3], 0, [0, 2, 3]],
     [[0, 1, 3], 0, [0, 1, 3]],
@@ -80,5 +91,35 @@ describe("fingersOnString", () => {
       expect(Math.max(...fingers)).toBeLessThanOrEqual(4);
       expect([...fingers].sort()).toEqual(fingers);
     }
+  });
+
+  it("gives every note its own finger in every position of every scale and tuning, up to four on a string", () => {
+    const wrong: string[] = [];
+    let boxes = 0;
+    for (const tuning of Object.keys(tunings) as TuningName[]) {
+      const stringBaseNotes = getStringBaseNotes(tunings[tuning], tunings[tuning].length, concertOctave(tuning), unisonTunings[tuning]);
+      for (const [scale, intervals] of Object.entries(scales)) {
+        for (const key of KEYS) {
+          for (const span of [4, 5, 6]) {
+            const positions = getScalePositions({
+              stringBaseNotes, frets: 24, keyOffset: keyToOffset(key) as number, scalePcs: getScalePitchClasses(intervals), span,
+            });
+            for (const { lowFret, notes } of positions) {
+              boxes += 1;
+              stringBaseNotes.forEach((_, stringIndex) => {
+                const frets = notes.filter((n) => n.stringIndex === stringIndex).map((n) => n.fret);
+                const fingers = fingersOnString(frets, lowFret);
+                const fretting = fingers.filter((finger) => finger > 0);
+                const ok = fingers.every((finger, i) => (finger === 0) === (frets[i] === 0) && finger <= 4 && (i === 0 || finger >= fingers[i - 1]))
+                  && new Set(fretting).size === Math.min(4, fretting.length);
+                if (!ok) wrong.push(`${tuning}, ${key} ${scale}, span ${span}: ${frets} → ${fingers}`);
+              });
+            }
+          }
+        }
+      }
+    }
+    expect(boxes).toBeGreaterThan(100_000);
+    expect(wrong.slice(0, 5)).toEqual([]);
   });
 });
