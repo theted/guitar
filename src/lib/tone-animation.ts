@@ -19,6 +19,9 @@
  *
  * A cue marks the note that comes next (see `cueKeyframes`), on its own
  * `.tone-cue` child so it never interrupts a flash on the same element.
+ *
+ * Strings register too: flashing a fret sets its string vibrating from that
+ * fret to the bridge (see `vibrationKeyframes`).
  */
 import { TONE_ANIMATION_DEFAULT_DURATION_MS } from '../constants';
 import { mod12 } from '../theory/pitch';
@@ -90,6 +93,39 @@ export const cueKeyframes = (motion: boolean): Keyframe[] =>
         { offset: 1, opacity: 0.8, transform: 'translateZ(0)' },
       ];
 
+/** A string is seen moving for this many steps' worth of its note, within limits */
+const VIBRATION_HOLDS = 3;
+const VIBRATION_MS = { min: 420, max: 1800 };
+
+/** How long a string is seen vibrating when its note is held for `holdMs` */
+export const vibrationMs = (holdMs: number): number =>
+  Math.min(VIBRATION_MS.max, Math.max(VIBRATION_MS.min, holdMs * VIBRATION_HOLDS));
+
+/**
+ * Keyframes for a plucked string. A string moves far too fast to follow; what
+ * the eye gets is the blur between its two extremes, so that is what's drawn
+ * (`.string-wave`) and what shrinks here as the note dies away, breathing a
+ * little on the way. Without `motion` the string lights up and fades, still.
+ */
+export const vibrationKeyframes = (motion: boolean): Keyframe[] => {
+  if (!motion) {
+    return [
+      { offset: 0, opacity: 0.9, transform: 'scaleY(0.2)' },
+      { offset: 1, opacity: 0, transform: 'scaleY(0.2)' },
+    ];
+  }
+  const swings = 14;
+  return Array.from({ length: swings + 1 }, (_, i) => {
+    const t = i / swings;
+    const breath = i % 2 === 0 ? 1 : 0.72;
+    return {
+      offset: Math.round(t * 1e4) / 1e4,
+      opacity: Math.round((1 - t ** 3) * 1e3) / 1e3,
+      transform: `scaleY(${Math.round(Math.exp(-2.6 * t) * breath * 1e3) / 1e3})`,
+    };
+  });
+};
+
 class ToneAnimationManager {
   private mode: AnimationMode = 'pitch-class';
   private reducedMotion = false;
@@ -101,6 +137,8 @@ class ToneAnimationManager {
   private byPitchClassAlways = new Map<number, Set<HTMLElement>>();
   // "s{stringIndex}f{fret}" → the single element at that fretboard location
   private byFret = new Map<string, HTMLElement>();
+  // string index (low string = 0) → the element drawn when it vibrates
+  private byString = new Map<number, HTMLElement>();
   // phrase step index → the element showing that step
   private byStep = new Map<number, HTMLElement>();
   // scroll container of the phrase steps, so the playing step stays visible
@@ -191,6 +229,21 @@ class ToneAnimationManager {
     if (element.dataset.toneFret) this.byFret.delete(element.dataset.toneFret);
     this.byFret.set(key, element);
     element.dataset.toneFret = key;
+  }
+
+  /** Register the element drawn when a string vibrates (`null` to remove it) */
+  registerString(stringIndex: number, wave: HTMLElement | null): void {
+    if (wave) this.byString.set(stringIndex, wave);
+    else this.byString.delete(stringIndex);
+  }
+
+  // The part of the string that sounds starts at the wire of the fret held
+  // down (the nut, for an open string): the grid line after that fret's column
+  private pluck(stringIndex: number, fret: number, holdMs: number): void {
+    const wave = this.byString.get(stringIndex);
+    if (!wave) return;
+    wave.style.gridColumnStart = String(fret + 2);
+    this.animate(wave, vibrationKeyframes(!this.reducedMotion), vibrationMs(holdMs));
   }
 
   /**
@@ -349,6 +402,8 @@ class ToneAnimationManager {
   private flashElement(element: HTMLElement, durationMs: number, holdMs: number): void {
     const overlay = this.overlays.get(element);
     if (overlay) this.animate(overlay, flashKeyframes(durationMs, holdMs, this.moves(element)), durationMs);
+    const at = /^s(\d+)f(\d+)$/.exec(element.dataset.toneFret ?? '');
+    if (at) this.pluck(Number(at[1]), Number(at[2]), holdMs);
   }
 
   // Elements without a cue child (the legend) are skipped

@@ -72,3 +72,34 @@ export const fingerSequence = (
     return { stringIndex: best.stringIndex, fret: best.fret };
   });
 };
+
+/** The fretting hand: 0 is an open string, 1 the index finger, 4 the little finger */
+export type Finger = 0 | 1 | 2 | 3 | 4;
+
+/**
+ * Which finger frets each note of a position box on one string, for a hand
+ * whose index finger sits at `lowFret`: a finger per fret, the hand moving up
+ * a fret where the string's notes ask for it (5–6–8 is 1 2 4, 6–7–9 is 1 2 4 one
+ * fret up). Notes more than four frets apart are a stretch between the index
+ * and the little finger, with the middle or ring finger nearest what's between.
+ *
+ * @param frets    the string's frets in the box, ascending
+ * @param lowFret  where the box starts
+ */
+export const fingersOnString = (frets: readonly number[], lowFret: number): Finger[] => {
+  const fretted = frets.filter((fret) => fret > 0);
+  if (fretted.length === 0) return frets.map(() => 0);
+  const low = fretted[0];
+  const high = fretted[fretted.length - 1];
+  if (high - low < 4) {
+    // Stay with the box's index finger unless the highest note is out of reach
+    const hand = Math.max(1, Math.min(low, Math.max(lowFret, high - 3)));
+    return frets.map((fret) => (fret === 0 ? 0 : ((fret - hand + 1) as Finger)));
+  }
+  return frets.map((fret) => {
+    if (fret === 0) return 0;
+    if (fret === low) return 1;
+    if (fret === high) return 4;
+    return fret - low <= 2 ? 2 : 3;
+  });
+};
