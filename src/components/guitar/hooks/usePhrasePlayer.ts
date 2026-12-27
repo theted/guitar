@@ -5,6 +5,9 @@ import { AUDIO_LOOKAHEAD_SEC } from "@/constants";
 import type { PlayNoteFn } from "@/hooks/usePlayback";
 import type { PhraseEvent } from "./usePhraseEvents";
 
+/** A change during the count-in has settled when nothing has followed it for this long */
+export const RECOUNT_DELAY_MS = 300;
+
 type UsePhrasePlayerArgs = {
   events: PhraseEvent[];
   /** Seconds per pass: from the first step to the beat after the last */
@@ -128,7 +131,8 @@ export const usePhrasePlayer = ({
   const isPlayingRef = useRef(false);
   const schedulerSessionRef = useRef<number | null>(null);
   const runRef = useRef<PhraseRun | null>(null);
-  const endTimerRef = useRef<number | null>(null);
+  /** Ends a single pass when it has played, or starts a count-in again */
+  const timerRef = useRef<number | null>(null);
   // Bumped on every start and stop; callbacks from an older run see a stale
   // value and do nothing
   const playSessionRef = useRef<number>(0);
@@ -145,9 +149,9 @@ export const usePhrasePlayer = ({
       scheduler.stopSession(schedulerSessionRef.current);
       schedulerSessionRef.current = null;
     }
-    if (endTimerRef.current != null) {
-      window.clearTimeout(endTimerRef.current);
-      endTimerRef.current = null;
+    if (timerRef.current != null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
     }
     runRef.current = null;
   }, []);
@@ -189,7 +193,7 @@ export const usePhrasePlayer = ({
     if (!loop) {
       const last = events[events.length - 1];
       const endsInMs = (base + last.startTimeSec + last.durSec - getHeardTime()) * 1000;
-      endTimerRef.current = window.setTimeout(() => {
+      timerRef.current = window.setTimeout(() => {
         if (playSessionRef.current !== session) return;
         // Played to the end: the last notes ring out rather than being cut
         endRun();
@@ -209,10 +213,15 @@ export const usePhrasePlayer = ({
   useEffect(() => {
     if (!isPlayingRef.current || !runRef.current) return;
     const now = getCurrentTime();
-    // Still counting in: count again, for the phrase as it is now
+    // Still counting in: count again, for the phrase as it is now. A dragged
+    // knob changes it many times over, so wait, silent, for the last of them
     if (runRef.current.countInEnds && runRef.current.countInEnds > now) {
+      const waiting = { ...runRef.current, countInEnds: Infinity };
+      endRun();
+      scheduler.stopAll();
       stopVoicesStartingAfter(now);
-      begin();
+      runRef.current = waiting;
+      timerRef.current = window.setTimeout(begin, RECOUNT_DELAY_MS);
       return;
     }
     const resume = resumePoint(runRef.current, now, events, loop);
@@ -226,7 +235,7 @@ export const usePhrasePlayer = ({
     // Only sets state when the new phrase is empty and playback has to end
     startRun(index, Math.max(resume?.at ?? now, now + 0.01), stepsBefore);
     // startRun changes exactly when the phrase, its loop or its sound does
-  }, [startRun, begin, events, loop, swing]);
+  }, [startRun, begin, endRun, events, loop, swing]);
 
   const onTogglePlay = useCallback(() => {
     if (isPlaying) {

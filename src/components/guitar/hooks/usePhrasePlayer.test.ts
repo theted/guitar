@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { nextStep, resumePoint, stepsBeforeResume, usePhrasePlayer, type PhraseRun } from './usePhrasePlayer';
+import { nextStep, RECOUNT_DELAY_MS, resumePoint, stepsBeforeResume, usePhrasePlayer, type PhraseRun } from './usePhrasePlayer';
 import type { PhraseEvent } from './usePhraseEvents';
 import { scheduler } from '@/scheduler';
 import { stopAllAudio, stopVoicesStartingAfter } from '@/audio';
@@ -237,8 +237,11 @@ describe('usePhrasePlayer', () => {
 
     audioNow = 1;
     act(() => rerender({ ...props, events: steps(4, 0.5), loopDuration: 2 }));
-    expect(leadIn).toHaveBeenCalledTimes(2);
+    // Silent at once, and counted again when the change has settled
     expect(stopVoicesStartingAfter).toHaveBeenCalledWith(1);
+    expect(scheduler.stopAll).toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(RECOUNT_DELAY_MS); });
+    expect(leadIn).toHaveBeenCalledTimes(2);
     expect(lastSession().events[0].startTimeSec).toBeCloseTo(1 + start + 2, 9);
 
     // Once the phrase is under way, a change carries on without counting
@@ -246,5 +249,35 @@ describe('usePhrasePlayer', () => {
     act(() => rerender({ ...props, events: steps(4, 0.25), loopDuration: 1 }));
     expect(leadIn).toHaveBeenCalledTimes(2);
     expect(lastSession().startIndex).toBe(1);
+  });
+
+  it('counts in once more, not once a step, when the tempo is dragged during the count', () => {
+    const leadIn = vi.fn((at: number) => at + 2);
+    const { result, rerender, props } = render({ leadIn });
+    for (let i = 1; i <= 20; i += 1) {
+      audioNow = i * 0.15; // well past where the first count would have ended
+      act(() => {
+        rerender({ ...props, events: steps(4, 0.2 + i / 100), loopDuration: 1 });
+        vi.advanceTimersByTime(150);
+      });
+    }
+    expect(leadIn).toHaveBeenCalledTimes(1);
+    expect(sessions()).toHaveLength(1);
+    expect(result.current.isPlaying).toBe(true);
+
+    act(() => { vi.advanceTimersByTime(RECOUNT_DELAY_MS); });
+    expect(leadIn).toHaveBeenCalledTimes(2);
+    expect(lastSession().events[1].startTimeSec - lastSession().events[0].startTimeSec).toBeCloseTo(0.4, 9);
+  });
+
+  it('stays stopped when stopped before the count starts again', () => {
+    const leadIn = vi.fn((at: number) => at + 2);
+    const { result, rerender, props } = render({ leadIn });
+    audioNow = 1;
+    act(() => rerender({ ...props, events: steps(4, 0.5), loopDuration: 2 }));
+    act(() => result.current.stop());
+    toTheEnd();
+    expect(result.current.isPlaying).toBe(false);
+    expect(leadIn).toHaveBeenCalledTimes(1);
   });
 });

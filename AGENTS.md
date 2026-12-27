@@ -274,9 +274,10 @@ off reads the store at that moment without restarting the phrase. Steps are
 counted from Play across passes *and* across live changes
 (`stepsBeforeResume`), so a change of key or tempo doesn't move the beat.
 `leadIn` in `usePlayback` puts four clicks before the phrase and cues its first
-note for the whole count; a change during the count starts it again.
-`playClickAt` gives each click its own pitch far below any string, because a
-new voice on a pitch ends the last one there.
+note for the whole count; a change during the count silences it and starts it
+again once nothing has changed for `RECOUNT_DELAY_MS`. `playClickAt` gives each
+click its own pitch far below any string, because a new voice on a pitch ends
+the last one there.
 
 `PlaybackEvent` carries `index` (position in the sequence) and optionally
 `stringIndex`/`fret` when the event targets one specific fret.
