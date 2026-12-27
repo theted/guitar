@@ -28,9 +28,7 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}'],
     css: false,
     testTimeout: 15000,
-    poolOptions: {
-      forks: { execArgv: workerExecArgv },
-    },
+    execArgv: workerExecArgv,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json-summary', 'html'],

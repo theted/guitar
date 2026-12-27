@@ -84,7 +84,7 @@ const ChordStrip: React.FC<Props> = ({ onStrumChord }) => {
             >
               <span className={cx('text-xs font-semibold', active ? 'text-chord-ink/80' : 'text-ink-3')}>
                 {roman}
-              </span>
+              </span>{' '}
               <span className="font-semibold">{pretty(name)}</span>
             </button>
           );
