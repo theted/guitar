@@ -95,25 +95,34 @@ export const semitoneToFrequency = (semitoneFromE0: number): number => {
   return 440 * Math.pow(2, distanceFromA / 12);
 };
 
+type VoiceOptions = {
+  /** Loudness against the sound as designed, 0–1 */
+  level?: number;
+  /** End with `duration`, a plucked string too: whoever plays it lets go then */
+  damped?: boolean;
+};
+
 export const synthesizeSound = (
   ctx: AudioContext,
-  semitone: number,
+  /** What the voice is kept under: one sounds at a time. Usually its pitch */
+  voiceKey: number,
   baseFreq: number,
   startTime: number,
   duration: number,
   config: SoundConfig,
   /** Identifies the preset, for caching rendered strings */
   soundKey = "custom",
+  { level = 1, damped = false }: VoiceOptions = {},
 ): ActiveVoice => {
   // Voice stealing: the previous voice on this pitch fades out as the new one
   // starts (not when it's scheduled, up to a lookahead window earlier).
   // Prevents volume doubling when the same note is retriggered rapidly.
-  voicesByNote.get(semitone)?.stop(startTime);
+  voicesByNote.get(voiceKey)?.stop(startTime);
 
   // A plucked string rings on after its step, the way a guitar note does when
   // the next one is played on another string; slow phrases ring longer
   if (config.pluck) {
-    duration = Math.min(config.pluck.length, Math.max(0.4, duration * 3));
+    duration = Math.min(config.pluck.length, damped ? duration : Math.max(0.4, duration * 3));
   }
 
   // Polyphony cap: if we're at the limit, evict the oldest active voice.
@@ -133,7 +142,7 @@ export const synthesizeSound = (
   // and every note sounds in the same space
   const routing = reverbRouting(config);
   const dry = ctx.createGain();
-  dry.gain.value = routing.dry;
+  dry.gain.value = routing.dry * level;
   master.connect(dry);
   dry.connect(getMasterBus());
 
@@ -147,7 +156,7 @@ export const synthesizeSound = (
   // With the Room setting off, nothing is sent: no reverb runs at all
   if (routing.send > 0 && getReverbLevel() > 0) {
     const send = ctx.createGain();
-    send.gain.value = routing.send;
+    send.gain.value = routing.send * level;
     master.connect(send);
     send.connect(getSharedReverb(ctx, routing.room));
     nodesToDisconnect.push(send);
@@ -267,12 +276,12 @@ export const synthesizeSound = (
       }, Math.max(0, silentAt - now) * 1000 + 50);
 
       activeVoices.delete(voice);
-      if (voicesByNote.get(semitone) === voice) voicesByNote.delete(semitone);
+      if (voicesByNote.get(voiceKey) === voice) voicesByNote.delete(voiceKey);
     },
   };
 
   activeVoices.add(voice);
-  voicesByNote.set(semitone, voice);
+  voicesByNote.set(voiceKey, voice);
 
   // Unregister once the voice has rung out, so the polyphony count includes
   // release tails that outlast the step

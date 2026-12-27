@@ -120,8 +120,42 @@ export const chordRelativeNames = (
   });
 };
 
+type Stack = {
+  /** 1-based scale degree of the root */
+  degree: number;
+  /** The root's numeral in capitals, with any accidental: "V", "♭VII" */
+  numeral: string;
+  root: PitchClass;
+  /** Semitones above the root */
+  third: number;
+  fifth: number;
+  seventh: number;
+  /** Root, 3rd, 5th and 7th as spelled */
+  noteNames: string[];
+};
+
+/** A root with its 3rd, 5th and 7th, named as a triad and as a seventh chord */
+export const nameChord = ({ degree, numeral, root, third, fifth, seventh, noteNames }: Stack): DiatonicChord => {
+  const triad = TRIADS[`${third},${fifth}`];
+  const quality = SEVENTHS[`${third},${fifth},${seventh}`];
+  // "♭" has no lower case, so an accidental in front is left alone
+  const cased = (minorCase = false) => (minorCase ? numeral.toLowerCase() : numeral);
+  const pcs = [root, mod12(root + third), mod12(root + fifth)];
+
+  return {
+    degree,
+    roman: cased(triad?.minorCase) + (triad?.decoration ?? UNKNOWN),
+    name: noteNames[0] + (triad?.symbol ?? UNKNOWN),
+    seventhName: noteNames[0] + (quality?.symbol ?? UNKNOWN),
+    seventhRoman: cased(quality?.minorCase) + (quality?.romanSuffix ?? UNKNOWN),
+    pcs,
+    seventhPcs: [...pcs, mod12(root + seventh)],
+    noteNames,
+  };
+};
+
 /**
- * Diatonic triads (with 7th names) for a heptatonic scale; empty for scales
+ * Diatonic triads and 7th chords for a heptatonic scale; empty for scales
  * where stacked-thirds harmony doesn't apply.
  */
 export const getDiatonicChords = (
@@ -131,27 +165,16 @@ export const getDiatonicChords = (
   if (relativePcs.length !== 7) return [];
   const spelled = getScaleSpelling(keyName, relativePcs);
 
-  return relativePcs.map((rootRel, index) => {
-    const step = (offset: number) => mod12(relativePcs[(index + offset) % 7] - rootRel);
-    const third = step(2);
-    const fifth = step(4);
-    const seventh = step(6);
-
-    const rootName = formatNote(spelled[index]);
-    const numeral = (minorCase = false) => (minorCase ? ROMAN[index].toLowerCase() : ROMAN[index]);
-
-    const triad = TRIADS[`${third},${fifth}`];
-    const quality = SEVENTHS[`${third},${fifth},${seventh}`];
-
-    return {
+  return relativePcs.map((root, index) => {
+    const step = (offset: number) => mod12(relativePcs[(index + offset) % 7] - root);
+    return nameChord({
       degree: index + 1,
-      roman: numeral(triad?.minorCase) + (triad?.decoration ?? UNKNOWN),
-      name: rootName + (triad?.symbol ?? UNKNOWN),
-      seventhName: rootName + (quality?.symbol ?? UNKNOWN),
-      seventhRoman: numeral(quality?.minorCase) + (quality?.romanSuffix ?? UNKNOWN),
-      pcs: [rootRel, mod12(rootRel + third), mod12(rootRel + fifth)],
-      seventhPcs: [rootRel, mod12(rootRel + third), mod12(rootRel + fifth), mod12(rootRel + seventh)],
+      numeral: ROMAN[index],
+      root,
+      third: step(2),
+      fifth: step(4),
+      seventh: step(6),
       noteNames: [0, 2, 4, 6].map((offset) => formatNote(spelled[(index + offset) % 7])),
-    };
+    });
   });
 };
