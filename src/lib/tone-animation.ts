@@ -25,6 +25,7 @@
  */
 import { TONE_ANIMATION_DEFAULT_DURATION_MS } from '../constants';
 import { mod12 } from '../theory/pitch';
+import type { NoteRole } from '../theory/roles';
 
 type AnimationMode = 'pitch-class' | 'octave-specific';
 
@@ -92,6 +93,22 @@ export const cueKeyframes = (motion: boolean): Keyframe[] =>
         { offset: 0.15, opacity: 0.8, transform: 'translateZ(0)' },
         { offset: 1, opacity: 0.8, transform: 'translateZ(0)' },
       ];
+
+/** The size of a note's dot, against the ring drawn around it (index.css) */
+const DOT_SCALE = 0.86;
+
+/**
+ * Keyframes for a note the next chord brings: a ring that grows from nothing
+ * to the size of the dot it will be, and gets there as the chord does. The
+ * other way about from the cue on a single next note, and smaller, because a
+ * chord has dozens of these on the neck at once.
+ */
+export const arrivalKeyframes = (motion: boolean): Keyframe[] => {
+  const frame = (offset: number, opacity: number, scale: number): Keyframe => ({
+    offset, opacity, transform: `translateZ(0) scale(${motion ? scale : DOT_SCALE})`,
+  });
+  return [frame(0, 0, 0.2), frame(0.3, 0.75, 0.2 + (DOT_SCALE - 0.2) * 0.3), frame(1, 1, DOT_SCALE)];
+};
 
 /** A string is seen moving for this many steps' worth of its note, within limits */
 const VIBRATION_HOLDS = 3;
@@ -377,6 +394,19 @@ class ToneAnimationManager {
     this.elementsForTone(absSemitone).forEach((el) => this.cueElement(el, durationMs));
   }
 
+  /**
+   * Announce a note the next chord of the backing brings, everywhere it is on
+   * the neck, in the colour it will have. Not outside the position practised.
+   */
+  cueArrival(pitchClass: number, role: NoteRole | null, durationMs: number): void {
+    this.byPitchClass.get(pitchClass)?.forEach((el) => {
+      const cue = this.cues.get(el);
+      if (!cue || el.dataset.outside !== undefined) return;
+      cue.dataset.role = String(role ?? 0);
+      this.animate(cue, arrivalKeyframes(this.moves(el)), durationMs);
+    });
+  }
+
   /** Mark the phrase step that plays next */
   cueStep(index: number, durationMs: number): void {
     const element = this.byStep.get(index);
@@ -409,7 +439,9 @@ class ToneAnimationManager {
   // Elements without a cue child (the legend) are skipped
   private cueElement(element: HTMLElement, durationMs: number): void {
     const cue = this.cues.get(element);
-    if (cue) this.animate(cue, cueKeyframes(this.moves(element)), durationMs);
+    if (!cue) return;
+    delete cue.dataset.role;
+    this.animate(cue, cueKeyframes(this.moves(element)), durationMs);
   }
 
   private animate(target: HTMLElement, keyframes: Keyframe[], durationMs: number): void {

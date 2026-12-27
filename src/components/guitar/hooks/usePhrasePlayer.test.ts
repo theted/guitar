@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { nextStep, RECOUNT_DELAY_MS, resumePoint, stepsBeforeResume, usePhrasePlayer, type PhraseRun } from './usePhrasePlayer';
+import { nextStep, RECOUNT_DELAY_MS, resumeBacking, resumePoint, stepsBeforeResume, usePhrasePlayer, type PhraseRun } from './usePhrasePlayer';
 import type { PhraseEvent } from './usePhraseEvents';
 import { scheduler } from '@/scheduler';
 import { stopAllAudio, stopVoicesStartingAfter } from '@/audio';
@@ -81,6 +81,31 @@ describe('resumePoint', () => {
     const once = steps(5, 0.25, [0, 2, 4, 2, 0]);
     const looped = steps(4, 0.25, [0, 2, 4, 2]);
     expect(resumePoint(run(false, once), 11.05, looped, true)).toEqual({ index: 1, at: 11.25 });
+  });
+});
+
+describe('resumeBacking', () => {
+  // Three bars of four steps, playing the second step of the third bar
+  const bars = (n: number) => steps(n * 4);
+  const playing = { ...run(true, bars(3)), barSteps: 4 };
+
+  it('carries on from the next step on its beat', () => {
+    expect(resumeBacking(playing, 12.3, bars(3), 4)).toEqual({ index: 10, at: 12.5 });
+  });
+
+  it('keeps its place in the bar when the bar it was in is gone', () => {
+    expect(resumeBacking(playing, 12.3, bars(2), 4)).toEqual({ index: 2, at: 12.5 });
+  });
+
+  it('starts from the top when it takes over from a phrase, and the other way round', () => {
+    expect(resumeBacking(run(true), 10.3, bars(3), 4)).toEqual({ index: 0, at: 10.5 });
+    expect(resumeBacking(playing, 12.3, steps(), undefined)).toEqual({ index: 0, at: 12.5 });
+    // A single pass on its last note: when that note is over
+    expect(resumeBacking(run(false), 10.8, bars(3), 4)).toEqual({ index: 0, at: 11 });
+  });
+
+  it('has nowhere to go on an empty chart', () => {
+    expect(resumeBacking(playing, 12.3, [], 4)).toBeNull();
   });
 });
 

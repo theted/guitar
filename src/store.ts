@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { DEFAULTS, ScaleName, TuningName, KeyName, PhraseMode, ArpShape, scales, tunings, KEYS, PHRASE_MODE_GROUPS, ARP_SHAPES, TEMPO, DEFAULT_GLOW_COLOR } from './constants';
+import { DEFAULTS, ScaleName, TuningName, KeyName, PhraseMode, ArpShape, scales, tunings, KEYS, PHRASE_MODE_GROUPS, ARP_SHAPES, TEMPO, DEFAULT_GLOW_COLOR, BACKING_FEELS, BEATS, MAX_BARS, type BackingFeel } from './constants';
 import { SoundType } from './audio';
 import { SOUND_PRESETS } from './audio/presets';
 import { REVERB_LEVELS, type ReverbSetting } from './audio/effects';
@@ -70,6 +70,14 @@ export type FormState = {
   selectedPosition: number | null;
   /** Hand-span window width in frets for position boxes */
   positionSpan: number;
+  /** Play strums chords to solo over, instead of a phrase */
+  backing: boolean;
+  /** The backing's chart, a chord to a bar, as degrees of the scale (1–7);
+   * null until one is picked, for the one that suits the scale */
+  progression: number[] | null;
+  backingFeel: BackingFeel;
+  /** The backing's own tempo, in beats a minute: it's counted in bars, not notes */
+  backingBpm: number;
 };
 
 const prefersReducedMotion =
@@ -115,6 +123,10 @@ const initial: FormState = {
   arpShape: 'straight',
   selectedPosition: null,
   positionSpan: 5,
+  backing: false,
+  progression: null,
+  backingFeel: 'strummed',
+  backingBpm: 90,
 };
 
 // v1 keys were spelled with sharps only; flat keys now use their conventional names
@@ -214,6 +226,13 @@ const ARP_SHAPE_VALUES = new Set<string>(ARP_SHAPES.map((shape) => shape.value))
 const FLASH_MODES = new Set<string>(['fret', 'octave', 'all']);
 const REVERB_SETTINGS = new Set<string>(Object.keys(REVERB_LEVELS));
 
+const FEELS = new Set<string>(BACKING_FEELS.map((feel) => feel.value));
+
+/** A chart the backing can play: a chord of the scale for each bar, or none yet */
+export const isProgression = (value: unknown): value is number[] =>
+  Array.isArray(value) && value.length <= MAX_BARS &&
+  value.every((degree) => Number.isInteger(degree) && degree >= 1 && degree <= 7);
+
 const intIn = (value: unknown, min: number, max: number, fallback: number): number =>
   typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, Math.round(value))) : fallback;
 
@@ -246,10 +265,13 @@ export const sanitizeFormState = (state: FormState): FormState => {
   clean.volume = intIn(clean.volume, 0, 100, initial.volume);
   clean.phraseOctaves = intIn(clean.phraseOctaves, 1, 5, initial.phraseOctaves);
   clean.trailLength = intIn(clean.trailLength, 100, 4000, initial.trailLength);
+  valid('progression', clean.progression === null || isProgression(clean.progression));
+  valid('backingFeel', FEELS.has(clean.backingFeel));
+  clean.backingBpm = intIn(clean.backingBpm, BEATS.MIN, BEATS.MAX, initial.backingBpm);
   valid('positionSpan', [4, 5, 6].includes(clean.positionSpan));
   valid('selectedPosition', clean.selectedPosition === null || (Number.isInteger(clean.selectedPosition) && clean.selectedPosition! >= 1));
   valid('selectedChordDegree', clean.selectedChordDegree === null || (Number.isInteger(clean.selectedChordDegree) && clean.selectedChordDegree! >= 1 && clean.selectedChordDegree! <= 7));
-  for (const key of ['lowAtBottom', 'highlightEnabled', 'swing', 'muted', 'phraseDescend', 'phraseLoop', 'reduceAnimations', 'singleStringScale', 'leftHanded', 'showNextNote', 'chordSevenths', 'fadeUnplayed', 'standView', 'countIn'] as const) {
+  for (const key of ['lowAtBottom', 'highlightEnabled', 'swing', 'muted', 'phraseDescend', 'phraseLoop', 'reduceAnimations', 'singleStringScale', 'leftHanded', 'showNextNote', 'chordSevenths', 'fadeUnplayed', 'standView', 'countIn', 'backing'] as const) {
     valid(key, typeof clean[key] === 'boolean');
   }
   return clean;

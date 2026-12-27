@@ -2,7 +2,7 @@ import React from 'react';
 import cx from 'classnames';
 import { X } from 'lucide-react';
 import {
-  ARP_SHAPES, GLOW_COLORS, PHRASE_MODE_GROUPS, SCALE_GROUPS, TEMPO, TUNING_GROUPS,
+  ARP_SHAPES, BACKING_FEELS, BEATS, GLOW_COLORS, MAX_BARS, PHRASE_MODE_GROUPS, PROGRESSIONS, SCALE_GROUPS, TEMPO, TUNING_GROUPS,
 } from '@/constants';
 import { SOUND_GROUPS } from '@/components/controls/options';
 import { Kbd, NECK_SHORTCUTS, SHORTCUTS, ShortcutList } from '@/components/controls/shortcuts';
@@ -30,6 +30,7 @@ const SECTIONS = [
   { id: 'help-follow', title: 'Following along' },
   { id: 'help-positions', title: 'Positions' },
   { id: 'help-chords', title: 'Chords' },
+  { id: 'help-backing', title: 'Backing' },
   { id: 'help-settings', title: 'Settings' },
   { id: 'help-keys', title: 'Keyboard' },
   { id: 'help-share', title: 'Saving and sharing' },
@@ -152,8 +153,8 @@ const HelpDialog: React.FC<HelpDialogProps> = ({ open, onClose }) => {
               <p className="type-title text-[1.6rem] leading-tight">Learn a scale by eye and by ear.</p>
               <P>
                 Guitar Scale Finder puts any scale on a guitar or bass neck and plays it back in
-                patterns you can follow, note by note. Practise it one position at a time, or
-                arpeggiate the chords it makes. Whatever you change applies straight away, even
+                patterns you can follow, note by note. Practise it one position at a time,
+                arpeggiate the chords it makes, or solo over them. Whatever you change applies straight away, even
                 while a phrase is playing.
               </P>
               <nav aria-label="Help topics" className="flex flex-wrap gap-1.5">
@@ -246,6 +247,23 @@ const HelpDialog: React.FC<HelpDialogProps> = ({ open, onClose }) => {
               ]} />
             </Section>
 
+            <Section id="help-backing">
+              <P>
+                The switch beside Play goes from <B>Phrase</B> to <B>Backing</B> (or
+                press <Kbd>B</Kbd>): a guitar and a bass then play chords, round and round, for you to
+                solo over. The neck shows the chord being played, in the same colours. Over the last
+                beat before a change, rings grow where the next chord's new notes will be.
+              </P>
+              <Terms items={[
+                ['Progression', <>{PROGRESSIONS.length} to start from, in whatever key and scale you're in. The blues is played over seventh chords, and the five-note scales over the chords of the scale they come from. Scales built on one repeating step have no chords, so no backing.</>],
+                ['The chart', <>A bar for each chord and a slash for each beat; a bar with only a stroke and two dots repeats the one before. Click a bar to change its chord or remove it, or walk along with <Kbd>←</Kbd> and <Kbd>→</Kbd> and press <Kbd>Delete</Kbd>.</>],
+                ['Add a bar', <>Each chord you pick under the neck goes at the end of the chart, up to {MAX_BARS} bars. Clear empties it, to write your own.</>],
+                ['Feel', <>{and(BACKING_FEELS.map((feel) => feel.label))}. Swing plays the second half of each beat late.</>],
+                ['Tempo', <>{BEATS.MIN} to {BEATS.MAX} beats a minute, four to a bar. It's kept apart from the phrase's.</>],
+                ['With a position', <>Its box stays on the neck, and the chord's notes light up inside it.</>],
+              ]} />
+            </Section>
+
             <Section id="help-settings">
               <P>Open Settings with the button showing your tuning, at the top right.</P>
               <Terms items={[
@@ -271,7 +289,7 @@ const HelpDialog: React.FC<HelpDialogProps> = ({ open, onClose }) => {
             <Section id="help-share">
               <Terms items={[
                 ['Saved', <>Everything you set is remembered in this browser.</>],
-                ['Copy link', <>At the top right: a link to this key, scale, pattern and tempo, to share or bookmark. The address bar always holds the same link.</>],
+                ['Copy link', <>At the top right: a link to this key and scale, with the pattern or the backing's chart and its tempo, to share or bookmark. The address bar always holds the same link.</>],
               ]} />
             </Section>
           </div>}

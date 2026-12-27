@@ -3,9 +3,10 @@ import { useShallow } from "zustand/react/shallow";
 import { useFormStore } from "@/store";
 import { keyToOffset, getScalePitchClasses } from "@/music";
 import { getDiatonicChords, getChordArpOffsets, chordTones } from "@/theory/chords";
-import { relativeTo } from "@/theory/pitch";
+import { buildBacking } from "@/theory/backing";
+import { mod12, relativeTo } from "@/theory/pitch";
 import { getPhraseRootAbs, getPlayableOctaves } from "@/phrases";
-import { scales, STRUM_GAP_MS, STRUM_NOTE_MS } from "@/constants";
+import { scales, BEATS_PER_BAR, STEPS_PER_BAR, STEPS_PER_BEAT, STRUM_GAP_MS, STRUM_NOTE_MS } from "@/constants";
 import type { PitchClass } from "@/types";
 import { scheduler } from "@/scheduler";
 import { stopAllAudio, ensureAudioInitialized, playClickAt } from "@/audio";
@@ -15,7 +16,8 @@ import { usePhraseEvents, type PhraseEvent } from "@/components/guitar/hooks/use
 import { usePhrasePlayer } from "@/components/guitar/hooks/usePhrasePlayer";
 import { useScalePositions } from "@/components/guitar/hooks/useScalePositions";
 import { useFretboard } from "@/components/guitar/hooks/useFretboard";
-import { useSelectedChord } from "@/components/guitar/hooks/useSelectedChord";
+import { describeChord, useSelectedChord } from "@/components/guitar/hooks/useSelectedChord";
+import { useBacking, usePlayhead } from "@/components/guitar/hooks/useBacking";
 import { phraseTurn } from "@/components/guitar/phraseCoverage";
 import { fingerSequence, type FretLocation } from "@/theory/fingering";
 
@@ -28,12 +30,14 @@ export type PlayNoteFn = (
   at?: FretLocation
 ) => void;
 
+const NO_EVENTS: PhraseEvent[] = [];
+
 // Owns all playback orchestration: phrase event generation, the phrase
 // player session, fretboard note flashes and the global stop signal.
 export const usePlayback = () => {
   const {
     scale, tone, phraseMode, arpShape, bpm, swing, phraseOctaves, phraseDescend,
-    phraseLoop, soundType, flashMode,
+    phraseLoop, soundType, flashMode, backingFeel, backingBpm,
   } = useFormStore(useShallow((state) => ({
     scale: state.scale,
     tone: state.tone,
@@ -46,6 +50,8 @@ export const usePlayback = () => {
     phraseLoop: state.phraseLoop,
     soundType: state.soundType,
     flashMode: state.flashMode,
+    backingFeel: state.backingFeel,
+    backingBpm: state.backingBpm,
   })));
 
   // The number being counted before the phrase starts, or null
@@ -162,7 +168,7 @@ export const usePlayback = () => {
     return activePosition.notes.filter((note) => chord.tones.includes(relativeTo(note.abs, keyOffset)));
   }, [activePosition, chord, keyOffset]);
 
-  const { events, loopDuration, passSteps } = usePhraseEvents({
+  const phrase = usePhraseEvents({
     pitchClasses: phrasePitchClasses,
     mode: pattern,
     octaves: playableOctaves,
@@ -175,32 +181,77 @@ export const usePlayback = () => {
     loop: phraseLoop,
   });
 
-  // A layout effect, so it's current before the player restarts on new events
+  // The backing goes through the same player: its phrase is the chart, a step
+  // to an eighth, with what the band plays on each
+  const chart = useBacking();
+  const chartBars = useMemo(() => chart?.bars.map((degree) => {
+    const { tones, roles } = describeChord(chart.chords[degree - 1], scale, chart.sevenths);
+    return { tones: tones.map((pc) => mod12(keyOffset + pc)), roles: tones.map((pc) => roles.get(pc) ?? null) };
+  }) ?? null, [chart, scale, keyOffset]);
+  const backing = useMemo(() => {
+    if (!chartBars) return null;
+    const { steps, duration } = buildBacking({ bars: chartBars.map(({ tones }) => tones), feel: backingFeel, bpm: backingBpm, swing });
+    const events = steps.map(({ index, startTimeSec, stepSec, notes }): PhraseEvent => ({
+      abs: 0, index, startTimeSec, stepSec, durSec: stepSec, backing: notes,
+    }));
+    return { events, loopDuration: duration, passSteps: events.length };
+  }, [chartBars, backingFeel, backingBpm, swing]);
+
+  const { events, loopDuration, passSteps } = backing ?? phrase;
+  const loop = phraseLoop || backing !== null;
+
+  // Layout effects, so they're current before the player restarts on new events
   useLayoutEffect(() => {
-    phraseRef.current = { events, loop: phraseLoop, turn: phraseTurn(events) };
-  }, [events, phraseLoop]);
+    phraseRef.current = { events, loop, turn: phraseTurn(events) };
+  }, [events, loop]);
+  const chartRef = useRef(chartBars);
+  useLayoutEffect(() => { chartRef.current = chartBars; }, [chartBars]);
+
+  // A step of the backing as it's heard: the chart follows the beat, the neck
+  // the chord. Over the last beat before a change, the notes it will bring
+  // grow in where they are, so the hand can be there first.
+  const showStep: PlayNoteFn = useCallback((_abs, _durationMs, step) => {
+    if (!step || step.index % STEPS_PER_BEAT !== 0) return;
+    const bar = Math.floor(step.index / STEPS_PER_BAR);
+    const beat = (step.index % STEPS_PER_BAR) / STEPS_PER_BEAT;
+    usePlayhead.setState({ bar, beat });
+    if (beat !== BEATS_PER_BAR - 1 || !useFormStore.getState().showNextNote) return;
+    const bars = chartRef.current ?? [];
+    const next = bars[(bar + 1) % bars.length];
+    const beatMs = Math.round(60000 / useFormStore.getState().backingBpm);
+    next?.tones.forEach((pc, i) => {
+      if (!bars[bar]?.tones.includes(pc)) toneAnimationManager.cueArrival(pc, next.roles[i], beatMs);
+    });
+  }, []);
 
   // The metronome's settings are read as each step is scheduled, so turning it
   // on or changing its beat never interrupts the phrase
+  const inBars = backing !== null;
   const onStep = useCallback((step: number, atSec: number) => {
     const { clickEvery, swing: swung } = useFormStore.getState();
-    const click = clickOn(step, clickEvery, swung);
+    // The backing's steps are eighths, and its click counts beats
+    if (inBars && step % STEPS_PER_BEAT !== 0) return;
+    const click = inBars ? clickOn(step / STEPS_PER_BEAT, clickEvery, false) : clickOn(step, clickEvery, swung);
     if (click) playClickAt(atSec, click === "accent");
-  }, []);
+  }, [inBars]);
 
   // Four clicks on the beat the phrase will keep, with its first note marked
   // so the hand can find it
   const leadIn = useCallback((atSec: number) => {
-    const { countIn, clickEvery, swing: swung, bpm: tempo, showNextNote } = useFormStore.getState();
+    const { countIn, clickEvery, swing: swung, bpm: tempo, backingBpm: beats, showNextNote } = useFormStore.getState();
     scheduler.stopAll();
+    if (inBars) usePlayhead.setState({ bar: 0, beat: null });
     if (!countIn) return atSec;
-    const interval = countInInterval(60 / Math.max(1, tempo), clickEvery, swung);
+    const interval = inBars
+      ? countInInterval(60 / beats, 1, false)
+      : countInInterval(60 / Math.max(1, tempo), clickEvery, swung);
     const clicks = Array.from({ length: COUNT_IN_CLICKS }, (_, i) => atSec + i * interval);
     const start = atSec + COUNT_IN_CLICKS * interval;
     scheduler.countIn(clicks, start, (n) => {
       setCount(n || null);
       const first = phraseRef.current.events[0];
-      if (n !== 1 || !first || !showNextNote) return;
+      // The first chord of the backing is on the neck already
+      if (n !== 1 || !first || !showNextNote || inBars) return;
       const ms = COUNT_IN_CLICKS * interval * 1000;
       if (first.stringIndex !== undefined && first.fret !== undefined) {
         toneAnimationManager.cueAt(first.stringIndex, first.fret, ms);
@@ -210,25 +261,28 @@ export const usePlayback = () => {
       toneAnimationManager.cueStep(0, ms);
     });
     return start;
-  }, []);
+  }, [inBars]);
 
   const { isPlaying, onTogglePlay, stop } = usePhrasePlayer({
     events,
     loopDuration,
-    loop: phraseLoop,
-    onPlayNote: playNote,
+    loop,
+    onPlayNote: inBars ? showStep : playNote,
     soundType,
     silenceOthers,
     passSteps,
     swing,
+    barSteps: inBars ? STEPS_PER_BAR : undefined,
     onStep,
     leadIn,
   });
 
-  // Stopped, the neck shows both ways through the phrase
+  // Stopped, the neck shows both ways through the phrase, and the chart stays
+  // on the bar it got to
   useEffect(() => {
-    if (!isPlaying) toneAnimationManager.setDirection(null);
-  }, [isPlaying]);
+    if (!isPlaying || inBars) toneAnimationManager.setDirection(null);
+    if (!isPlaying || !inBars) usePlayhead.setState({ beat: null });
+  }, [isPlaying, inBars]);
 
   // The app-wide stop: ends the phrase (the button goes back to Play) and
   // silences everything else. Stable, and a no-op when nothing is playing.
@@ -245,32 +299,45 @@ export const usePlayback = () => {
         console.error("Failed to initialize audio:", error);
         return;
       }
+      backing?.events.slice(0, STEPS_PER_BAR).forEach((step) => scheduler.prepareBacking(step.backing ?? [], soundType));
     }
     onTogglePlay();
-  }, [isPlaying, onTogglePlay]);
+  }, [isPlaying, onTogglePlay, backing, soundType]);
 
   // Picking a chord sounds it: root to octave, low to high, fingered like a
-  // phrase so the frets light up. Not while playing — a running arpeggio
+  // phrase so the frets light up. Written into the chart, it sounds as the
+  // backing will play it. Not while playing — a running arpeggio or chart
   // already moves on to the new chord.
   const strumChord = useCallback(async (degree: number) => {
     if (isPlaying) return;
     const { chordSevenths, flashMode: mode, soundType: sound } = useFormStore.getState();
-    const picked = getDiatonicChords(tone, pitchClasses)[degree - 1];
+    const picked = (chart?.chords ?? getDiatonicChords(tone, pitchClasses))[degree - 1];
     if (!picked) return;
-    const offsets = getChordArpOffsets(chordTones(picked, chordSevenths));
-    const notes = [...offsets, offsets[0] + 12].map((offset) => rootAbs + offset);
-    const fingering = mode === "fret" ? fingerSequence(notes, baseNotes, frets) : [];
-    const locations = new Map(notes.map((abs, i) => [abs, fingering[i] ?? undefined]));
+    const tones = chordTones(picked, chordSevenths);
     try {
       await ensureAudioInitialized();
     } catch (error) {
       console.error("Failed to initialize audio:", error);
       return;
     }
+    if (chart) {
+      const bars = [tones.map((pc) => mod12(keyOffset + pc))];
+      const { steps } = buildBacking({ bars, feel: "held", bpm: 120, swing: false });
+      scheduler.strumBackingNow(steps[0].notes, sound);
+      return;
+    }
+    const offsets = getChordArpOffsets(tones);
+    const notes = [...offsets, offsets[0] + 12].map((offset) => rootAbs + offset);
+    const fingering = mode === "fret" ? fingerSequence(notes, baseNotes, frets) : [];
+    const locations = new Map(notes.map((abs, i) => [abs, fingering[i] ?? undefined]));
     scheduler.strumNow(notes, STRUM_GAP_MS, STRUM_NOTE_MS, sound, (abs, durMs) =>
       playNote(abs, durMs, undefined, locations.get(abs))
     );
-  }, [isPlaying, tone, pitchClasses, rootAbs, baseNotes, frets, playNote]);
+  }, [isPlaying, chart, tone, pitchClasses, keyOffset, rootAbs, baseNotes, frets, playNote]);
 
-  return { isPlaying, togglePlay, stopAllPlayback, playNote, strumChord, events, maxOctaves, count };
+  return {
+    isPlaying, togglePlay, stopAllPlayback, playNote, strumChord, maxOctaves, count,
+    /** The phrase, note by note; none while Play plays the backing */
+    events: inBars ? NO_EVENTS : events,
+  };
 };

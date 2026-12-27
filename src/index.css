@@ -547,6 +547,9 @@
   border: 3px solid var(--glow);
   box-shadow: 0 0 0 1px rgb(20 16 12 / 0.6), inset 0 0 0 1px rgb(20 16 12 / 0.6);
 }
+/* A note the next chord brings: the ring has the colour the note will */
+.fret > .tone-cue[data-role] { border-color: var(--fill, var(--bone)); }
+[data-colors="root"] .tone-cue[data-role]:not([data-role="1"]) { --fill: var(--chord); }
 
 @media (prefers-reduced-motion: reduce) {
   .fret-dot { transition: none; }
@@ -658,6 +661,12 @@
 }
 .play-button-small { width: 2.75rem; height: 2.75rem; }
 .play-button:active { transform: scale(0.95); }
+.play-button:disabled {
+  background: color-mix(in srgb, var(--root) 35%, var(--bg));
+  color: color-mix(in srgb, var(--ink) 45%, transparent);
+  cursor: not-allowed;
+  transform: none;
+}
 
 /* A switch with a lamp: lit is on */
 .lamp {
@@ -672,6 +681,118 @@
   background: radial-gradient(circle at 40% 35%, #fff3cf, var(--root) 60%);
   box-shadow: 0 0 7px 1px color-mix(in srgb, var(--root) 80%, transparent);
 }
+
+/* What Play plays: a pickup switch, its lever thrown towards the name in use */
+.play-switch { display: flex; align-items: center; margin-block: -0.4rem; margin-inline-start: -0.25rem; }
+.switch-plate {
+  position: relative;
+  width: 1.65rem;
+  height: 1.65rem;
+  margin-inline: 0.15rem 0.2rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+  cursor: pointer;
+  background: var(--cap);
+  box-shadow: 0 0 0 1px var(--cap-shade), 0 0 0 2px color-mix(in srgb, var(--ink) 35%, transparent), 0 2px 3px rgb(0 0 0 / 0.25);
+}
+/* The nut the lever comes out of */
+.switch-plate::before {
+  content: "";
+  position: absolute;
+  inset: 27%;
+  border-radius: 50%;
+  background: linear-gradient(160deg, var(--fret-wire), var(--fret-wire-shade));
+}
+.switch-lever {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.85rem;
+  height: 0.4rem;
+  translate: -100% -50%;
+  border-radius: 999px;
+  background: var(--root);
+  box-shadow: 0 0 0 1px rgb(40 24 8 / 0.55), 0 2px 2px rgb(0 0 0 / 0.35);
+  transition: translate 110ms ease-out;
+}
+.switch-plate[data-on] .switch-lever { translate: 0 -50%; }
+@media (prefers-reduced-motion: reduce) { .switch-lever { transition: none; } }
+
+/* ─── The backing's chart ───────────────────────────────────────────────── */
+/* Written as musicians write one: bar lines, a chord to a bar, a slash to a
+   beat, and repeat signs round the whole of it, because it goes round. */
+.chart {
+  position: relative;
+  display: flex;
+  margin-block: 0.15rem;
+  overflow-x: auto;
+  color: var(--ink);
+}
+.chart-repeat {
+  flex: 0 0 0.9rem;
+  margin-block: 0.25rem;
+  background:
+    linear-gradient(currentColor, currentColor) 0 0 / 3px 100% no-repeat,
+    linear-gradient(currentColor, currentColor) 5px 0 / 1.5px 100% no-repeat,
+    radial-gradient(circle, currentColor 1.6px, transparent 2px) 9px calc(50% - 0.3rem) / 5px 5px no-repeat,
+    radial-gradient(circle, currentColor 1.6px, transparent 2px) 9px calc(50% + 0.3rem) / 5px 5px no-repeat;
+}
+.chart-repeat-end { scale: -1 1; }
+.chart-bar {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  max-width: 8rem;
+  /* A long name keeps its room: F♯m7♭5 */
+  min-width: max-content;
+  height: 3rem;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0.3rem;
+  padding-inline: 0.55rem;
+  text-align: start;
+  /* It lights on the beat, so at once */
+  transition: none;
+}
+.chart-bar + .chart-bar::before {
+  content: "";
+  position: absolute;
+  inset-block: 0.25rem;
+  inset-inline-start: 0;
+  width: 1.5px;
+  background: var(--ink-3);
+}
+.chart-bar:hover { background: var(--surface); }
+.chart-bar:focus-visible { outline-offset: -2px; border-radius: 0.4rem; }
+.chart-chord {
+  display: flex;
+  height: 1.2rem;
+  align-items: baseline;
+  gap: 0.35rem;
+  line-height: 1.2rem;
+  white-space: nowrap;
+}
+.chart-chord > svg { align-self: center; }
+.chart-beats { display: grid; grid-template-columns: repeat(4, 1fr); min-width: 3.3rem; max-width: 5rem; }
+.chart-beats > span {
+  width: 0.3rem;
+  height: 0.65rem;
+  transform: skewX(-24deg);
+  border-radius: 1px;
+  background: var(--line);
+}
+.chart-bar-shown .chart-beats > span { background: var(--ink-3); }
+/* Here: lit like the key that's picked */
+.chart-bar-playing, .chart-bar-playing:hover {
+  background: var(--root);
+  color: var(--note-ink);
+  border-radius: 0.3rem;
+}
+.chart-bar-playing .chart-roman { color: inherit; }
+.chart-bar-playing .chart-beats > span { background: color-mix(in srgb, var(--note-ink) 28%, transparent); }
+.chart-bar-playing .chart-beats > span[data-lit] { background: var(--note-ink); }
+
 
 /* ─── Scrollers ─────────────────────────────────────────────────────────── */
 /* Positions and chords: chips in as many rows as they need, but one row that

@@ -1,6 +1,8 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import ChordStrip from '@/components/guitar/ChordStrip';
+import { usePlayhead } from '@/components/guitar/hooks/useBacking';
+import { MAX_BARS } from '@/constants';
 import { setFormState, useFormStore } from '@/store';
 
 describe('ChordStrip', () => {
@@ -59,5 +61,40 @@ describe('ChordStrip', () => {
     const group = screen.getByRole('group', { name: /diatonic chords/i });
     expect(group.textContent).toContain('B♭');
     expect(group.textContent).not.toMatch(/A[#♯]/);
+  });
+});
+
+describe('ChordStrip while Play plays the backing', () => {
+  beforeEach(() => {
+    usePlayhead.setState({ bar: 0, beat: null });
+    setFormState({ scale: 'pentatonic', tone: 'a', chordSevenths: false, selectedChordDegree: null, backing: true, progression: [1, 6] });
+  });
+  afterEach(() => setFormState({ backing: false, progression: null }));
+
+  const palette = () => within(screen.getByRole('group', { name: 'Add a bar' }));
+
+  it('writes the chart: each chord picked is its next bar, and sounds', () => {
+    const strum = vi.fn();
+    render(<ChordStrip onStrumChord={strum} />);
+    fireEvent.click(palette().getByRole('button', { name: /VII G/ }));
+    expect(useFormStore.getState().progression).toEqual([1, 6, 7]);
+    expect(useFormStore.getState().selectedChordDegree).toBeNull();
+    expect(strum).toHaveBeenCalledWith(7);
+    // The neck shows the bar just written
+    expect(usePlayhead.getState().bar).toBe(2);
+    expect(palette().getByRole('button', { name: /VII G/ })).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('marks the chord being played', () => {
+    usePlayhead.setState({ bar: 1, beat: 0 });
+    render(<ChordStrip />);
+    expect(palette().getByRole('button', { name: /VI F/ })).toHaveAttribute('aria-current', 'true');
+    expect(palette().getByRole('button', { name: /i Am/ })).not.toHaveAttribute('aria-current');
+  });
+
+  it('stops at a full chart', () => {
+    setFormState({ progression: Array(MAX_BARS).fill(1) });
+    render(<ChordStrip />);
+    expect(palette().getByRole('button', { name: /VII G/ })).toBeDisabled();
   });
 });

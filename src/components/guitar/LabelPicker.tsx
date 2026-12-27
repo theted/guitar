@@ -1,7 +1,7 @@
 import React from "react";
 import { Segmented } from "@/components/ui/segmented";
 import { useScalePositions } from "@/components/guitar/hooks/useScalePositions";
-import { useSelectedChord } from "@/components/guitar/hooks/useSelectedChord";
+import { useShownChord } from "@/components/guitar/hooks/useSelectedChord";
 import { cn } from "@/lib/utils";
 import { setFormState, useFormStore, type LabelMode } from "@/store";
 
@@ -31,7 +31,7 @@ const LabelPicker: React.FC<{ className?: string }> = ({ className }) => {
   // Chord labels only mean something while a chord is selected, and fingers
   // while the hand is in a position; without one a stored "chord" reads as
   // degrees and "finger" as notes (see dotText and GuitarNeck)
-  const chord = useSelectedChord();
+  const chord = useShownChord();
   const { activePosition } = useScalePositions();
   const options = [
     ...LABEL_OPTIONS,

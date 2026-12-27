@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { setFormState, useFormStore } from "@/store";
-import { TEMPO, clampTempo } from "@/constants";
+import { BEATS, TEMPO, clampBeats, clampTempo } from "@/constants";
 import { KEYS_CHROMATIC } from "@/components/controls/options";
+import { backingOn, toggleBacking } from "@/components/guitar/hooks/useBacking";
 
 type UseKeyboardShortcutsArgs = {
   togglePlay: () => void;
@@ -46,9 +47,11 @@ const targetOf = (event: KeyboardEvent): HTMLElement | null => {
 };
 
 // Both apply while playing, like the controls they stand in for
-const adjustBpm = (delta: number) => {
-  const { bpm } = useFormStore.getState();
-  setFormState({ bpm: clampTempo(bpm + delta) });
+const adjustTempo = (direction: 1 | -1) => {
+  const state = useFormStore.getState();
+  setFormState(backingOn(state)
+    ? { backingBpm: clampBeats(state.backingBpm + direction * BEATS.STEP) }
+    : { bpm: clampTempo(state.bpm + direction * TEMPO.STEP) });
 };
 
 export const stepKey = (delta: number) => {
@@ -58,7 +61,7 @@ export const stepKey = (delta: number) => {
 };
 
 // Global shortcuts: Space = play/pause, Escape = stop, ↑/↓ = tempo, ←/→ = key,
-// F = stand view, ? = help.
+// B = phrase or backing, F = stand view, ? = help.
 // Listened for in the capture phase so Space can still mean play/pause on a
 // control that was merely clicked, before that control acts on it.
 export const useKeyboardShortcuts = ({ togglePlay, stop, panelOpen, openHelp, toggleStand }: UseKeyboardShortcutsArgs) => {
@@ -96,12 +99,13 @@ export const useKeyboardShortcuts = ({ togglePlay, stop, panelOpen, openHelp, to
         return;
       }
 
-      if (event.key === "f" && toggleStand) {
+      const toggle = { f: toggleStand, b: toggleBacking }[event.key];
+      if (toggle) {
         // A picker reached with Tab jumps to what's typed
         if (target?.closest('[role="combobox"]') && focusedByKeyboard(target)) return;
         event.preventDefault();
         event.stopPropagation();
-        if (!event.repeat) toggleStand();
+        if (!event.repeat) toggle();
         return;
       }
 
@@ -110,8 +114,8 @@ export const useKeyboardShortcuts = ({ togglePlay, stop, panelOpen, openHelp, to
       if (target?.closest(ARROW_OWNERS) && focusedByKeyboard(target)) return;
       event.preventDefault();
       event.stopPropagation();
-      if (arrow === "up") adjustBpm(TEMPO.STEP);
-      else if (arrow === "down") adjustBpm(-TEMPO.STEP);
+      if (arrow === "up") adjustTempo(1);
+      else if (arrow === "down") adjustTempo(-1);
       else stepKey(arrow === "right" ? 1 : -1);
     };
 

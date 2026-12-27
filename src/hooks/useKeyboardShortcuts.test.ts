@@ -210,4 +210,25 @@ describe("useKeyboardShortcuts", () => {
     expect(togglePlay).not.toHaveBeenCalled();
     expect(stop).not.toHaveBeenCalled();
   });
+
+  it("goes between phrase and backing with B, and gives the arrows its tempo", () => {
+    setFormState({ scale: "minor", backing: false, bpm: 300, backingBpm: 90 });
+    renderHook(() => useKeyboardShortcuts({ togglePlay: vi.fn(), stop: vi.fn(), panelOpen: false }));
+
+    press({ key: "b" });
+    expect(useFormStore.getState().backing).toBe(true);
+    press({ key: "ArrowUp" });
+    expect(useFormStore.getState()).toMatchObject({ bpm: 300, backingBpm: 95 });
+
+    press({ key: "b" });
+    expect(useFormStore.getState().backing).toBe(false);
+    press({ key: "ArrowDown" });
+    expect(useFormStore.getState().backingBpm).toBe(95);
+    expect(useFormStore.getState().bpm).toBeLessThan(300);
+
+    // Nothing to play this one over
+    setFormState({ scale: "chromatic" });
+    press({ key: "b" });
+    expect(useFormStore.getState().backing).toBe(false);
+  });
 });
