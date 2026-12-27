@@ -154,15 +154,18 @@ const RENAMED_FIELDS: Record<string, keyof FormState> = {
 
 // v7 moved the neck to real guitar pitch. The old default, octave 6, sounded
 // two octaves high — harmless on a marimba, a toy-like ukulele with real
-// plucked strings — so a stored 6 is taken as that default and moved to 4.
+// plucked strings — so a 6 stored before then is taken as that default and
+// moved to 4. Stored since, it was chosen.
 
 // v8 replaced the "Chord arpeggio" pattern with chord practice: selecting a
 // chord is what makes Play arpeggiate it. A stored chord-arp pattern played
 // the selected chord, or the tonic chord with none, so that chord is selected.
 
 // Migrates persisted state from older app versions; runs when the stored
-// version is below the current one.
-export const migrateFormState = (persisted: unknown): FormState => {
+// version is below the current one. `from` is that stored version. Renames can
+// apply to any version, since the old names no longer exist; a rule about a
+// value that is still valid must not run on state saved after it.
+export const migrateFormState = (persisted: unknown, from = 0): FormState => {
   const stored = (persisted ?? {}) as Record<string, unknown>;
 
   // Only known fields survive, so settings dropped in a past version don't
@@ -171,7 +174,7 @@ export const migrateFormState = (persisted: unknown): FormState => {
   for (const key of Object.keys(initial)) {
     if (key in stored) known[key] = stored[key];
   }
-  if (stored.startOctave === 6) known.startOctave = 4;
+  if (from < 7 && stored.startOctave === 6) known.startOctave = 4;
   if (stored.octaveHighlight === true && !('flashMode' in stored)) known.flashMode = 'octave';
   if (stored.phraseMode === 'chord-arp') {
     known.phraseMode = initial.phraseMode;
@@ -260,7 +263,7 @@ export const useFormStore = create<FormState>()(
     {
       name: 'formState',
       version: 9,
-      migrate: (persisted) => migrateFormState(persisted),
+      migrate: migrateFormState,
       // Current-version state skips migrate, so validate it on the way in too
       merge: (persisted, current) => sanitizeFormState({ ...current, ...(persisted as Partial<FormState>) }),
     }

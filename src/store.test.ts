@@ -117,6 +117,20 @@ describe("migrateFormState — v7", () => {
     expect(migrateFormState({ startOctave: 5 }).startOctave).toBe(5);
   });
 
+  it("keeps an octave 6 chosen since, when a later version is migrated", async () => {
+    const { useFormStore } = await import("./store");
+    const load = async (version: number) => {
+      localStorage.setItem("formState", JSON.stringify({ state: { startOctave: 6, bpm: 140 }, version }));
+      await useFormStore.persist.rehydrate();
+      localStorage.removeItem("formState");
+      return useFormStore.getState();
+    };
+    expect(await load(7)).toMatchObject({ startOctave: 6, bpm: 140 });
+    expect(await load(8)).toMatchObject({ startOctave: 6, bpm: 140 });
+    // Saved before v7, it was the default nobody picked
+    expect(await load(6)).toMatchObject({ startOctave: 4, bpm: 140 });
+  });
+
   it("keeps a stored sound, and starts new players on a steel-string guitar", () => {
     expect(migrateFormState({ soundType: "marimba" }).soundType).toBe("marimba");
     expect(migrateFormState({}).soundType).toBe("acoustic-steel");
