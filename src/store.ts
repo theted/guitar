@@ -5,6 +5,7 @@ import { SoundType } from './audio';
 import { SOUND_PRESETS } from './audio/presets';
 import { REVERB_LEVELS, type ReverbSetting } from './audio/effects';
 import { hasOwn } from './lib/own';
+import { NOTES_PER_CLICK, type NotesPerClick } from './theory/metronome';
 
 /** What the dots on the neck say; 'chord' names them from the selected chord's
  * root, 'finger' says which finger frets them in the selected position */
@@ -37,6 +38,10 @@ export type FormState = {
   phraseOctaves: number;
   phraseDescend: boolean;
   phraseLoop: boolean;
+  /** Metronome: notes to a click, 0 for none */
+  clickEvery: NotesPerClick;
+  /** Four clicks before the phrase starts */
+  countIn: boolean;
   reduceAnimations: boolean;
   trailLength: number;
   /** Colour of a played note's glow, as #rrggbb */
@@ -90,6 +95,8 @@ const initial: FormState = {
   phraseOctaves: 2,
   phraseDescend: true,
   phraseLoop: false,
+  clickEvery: 0,
+  countIn: false,
   reduceAnimations: prefersReducedMotion,
   trailLength: 1200,
   glowColor: DEFAULT_GLOW_COLOR,
@@ -223,6 +230,7 @@ export const sanitizeFormState = (state: FormState): FormState => {
   valid('phraseMode', PHRASE_MODES.has(clean.phraseMode));
   valid('soundType', hasOwn(SOUND_PRESETS, clean.soundType));
   valid('labelMode', LABEL_MODES.has(clean.labelMode));
+  valid('clickEvery', NOTES_PER_CLICK.includes(clean.clickEvery));
   valid('noteColors', NOTE_COLORS.has(clean.noteColors));
   valid('arpShape', ARP_SHAPE_VALUES.has(clean.arpShape));
   valid('flashMode', FLASH_MODES.has(clean.flashMode));
@@ -238,7 +246,7 @@ export const sanitizeFormState = (state: FormState): FormState => {
   valid('positionSpan', [4, 5, 6].includes(clean.positionSpan));
   valid('selectedPosition', clean.selectedPosition === null || (Number.isInteger(clean.selectedPosition) && clean.selectedPosition! >= 1));
   valid('selectedChordDegree', clean.selectedChordDegree === null || (Number.isInteger(clean.selectedChordDegree) && clean.selectedChordDegree! >= 1 && clean.selectedChordDegree! <= 7));
-  for (const key of ['lowAtBottom', 'highlightEnabled', 'swing', 'muted', 'phraseDescend', 'phraseLoop', 'reduceAnimations', 'singleStringScale', 'leftHanded', 'showNextNote', 'chordSevenths', 'fadeUnplayed', 'standView'] as const) {
+  for (const key of ['lowAtBottom', 'highlightEnabled', 'swing', 'muted', 'phraseDescend', 'phraseLoop', 'reduceAnimations', 'singleStringScale', 'leftHanded', 'showNextNote', 'chordSevenths', 'fadeUnplayed', 'standView', 'countIn'] as const) {
     valid(key, typeof clean[key] === 'boolean');
   }
   return clean;

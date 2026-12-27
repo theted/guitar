@@ -59,7 +59,7 @@ const App: React.FC = () => {
     setReverbLevel(REVERB_LEVELS[reverb]);
   }, [reverb]);
 
-  const { isPlaying, togglePlay, stopAllPlayback, playNote, strumChord, events, maxOctaves } = usePlayback();
+  const { isPlaying, togglePlay, stopAllPlayback, playNote, strumChord, events, maxOctaves, count } = usePlayback();
 
   const { stand, short } = useStandView();
   // Both hands are on the guitar: nobody is there to touch the screen awake
@@ -90,7 +90,7 @@ const App: React.FC = () => {
           />
           {/* The neck sits in the middle of whatever room is left */}
           <div className="flex flex-1 flex-col justify-center">
-            <Guitar onPlayNote={playNote} onStrumChord={strumChord} events={events} stand={stand} />
+            <Guitar onPlayNote={playNote} onStrumChord={strumChord} events={events} stand={stand} count={count} />
           </div>
         </div>
       </main>
@@ -101,6 +101,7 @@ const App: React.FC = () => {
         events={events}
         maxOctaves={maxOctaves}
         compact={stand}
+        count={count}
       />
 
       <ControlsPanel

@@ -23,12 +23,14 @@ type Props = {
   onStrumChord?: (degree: number) => void;
   /** Stand view: zoom in on the position, and bring the keys down here */
   stand?: boolean;
+  /** The number being counted in, shown over the neck, or null */
+  count?: number | null;
 };
 
 const scrollBehavior = (): ScrollBehavior => (useFormStore.getState().reduceAnimations ? "auto" : "smooth");
 
 // How the scale is shown on the neck, and the neck itself.
-const Guitar: React.FC<Props> = ({ onPlayNote, onStrumChord, events, stand = false }) => {
+const Guitar: React.FC<Props> = ({ onPlayNote, onStrumChord, events, stand = false, count = null }) => {
   const { lowAtBottom, leftHanded } = useFormStore(useShallow((state) => ({
     lowAtBottom: state.lowAtBottom,
     leftHanded: state.leftHanded,
@@ -75,12 +77,16 @@ const Guitar: React.FC<Props> = ({ onPlayNote, onStrumChord, events, stand = fal
 
   return (
     <section className={stand ? "flex flex-col gap-2.5" : "flex flex-col gap-4"} aria-label="Fretboard">
-      {/* Frets keep a minimum width; the neck scrolls sideways when they don't fit */}
-      <div ref={scrollRef} dir={leftHanded ? "rtl" : undefined} className="neck-scroll -mx-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6">
-        <div style={{ minWidth: neckMinWidth(frets), width: zoom ? zoomedWidth(frets, zoom) : undefined }}>
-          <GuitarNeck descriptors={descriptors} frets={frets} onPlayNote={onPlayNote} events={events} zoom={zoom} />
-          <FretMarkers frets={frets} />
+      <div className="relative">
+        {/* Frets keep a minimum width; the neck scrolls sideways when they don't fit */}
+        <div ref={scrollRef} dir={leftHanded ? "rtl" : undefined} className="neck-scroll -mx-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6">
+          <div style={{ minWidth: neckMinWidth(frets), width: zoom ? zoomedWidth(frets, zoom) : undefined }}>
+            <GuitarNeck descriptors={descriptors} frets={frets} onPlayNote={onPlayNote} events={events} zoom={zoom} />
+            <FretMarkers frets={frets} />
+          </div>
         </div>
+        {/* Read from where the guitar is, so it's as large as the neck allows */}
+        {count != null && <span key={count} className="count-in" aria-hidden>{count}</span>}
       </div>
 
       {/* What to practise on it. A wide page names the notes beside the legend instead (Header) */}

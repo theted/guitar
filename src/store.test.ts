@@ -237,6 +237,16 @@ describe("how the notes are drawn", () => {
   });
 });
 
+describe("the metronome's settings", () => {
+  it("start off, and drop anything that isn't a number of notes", async () => {
+    const { sanitizeFormState } = await import("./store");
+    const base = migrateFormState({});
+    expect([base.clickEvery, base.countIn]).toEqual([0, false]);
+    expect(sanitizeFormState({ ...base, clickEvery: 4, countIn: true })).toMatchObject({ clickEvery: 4, countIn: true });
+    expect(sanitizeFormState({ ...base, clickEvery: 7 as never, countIn: "yes" as never })).toMatchObject({ clickEvery: 0, countIn: false });
+  });
+});
+
 describe("the old Russian tuning", () => {
   it("moves to Russian 7-String with seven strings", () => {
     expect(migrateFormState({ tuningName: "Russian", strings: 6 })).toMatchObject({

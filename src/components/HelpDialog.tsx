@@ -204,6 +204,8 @@ const HelpDialog: React.FC<HelpDialogProps> = ({ open, onClose }) => {
                 ['Octaves', <>How far the pattern climbs. Spans that don't fit on the neck are greyed out.</>],
                 ['Descend, Loop, Swing', <>Lit means on. Come back down after going up; repeat until stopped; play the notes in long–short pairs.</>],
                 ['Tempo', <>{TEMPO.MIN} to {TEMPO.MAX} bpm, one note per beat. Drag the knob up or down, or roll the wheel over it. <Kbd>↑</Kbd> and <Kbd>↓</Kbd> change it by {TEMPO.STEP}.</>],
+                ['Click', <>The metronome, beside the tempo. A click every 2, 3 or 4 notes makes them eighths, triplets or sixteenths against a slower beat: at 300 bpm, every 4 notes is a click at 75.</>],
+                ['Count in', <>Four clicks before the phrase starts, with its first note ringed, to get your hands in place.</>],
                 ['Sound', <>{SOUND_COUNT} instruments: {and(lower(SOUND_GROUPS.map((g) => g.label)))}. The speaker button mutes.</>],
               ]} />
               <P>On a phone, the arrow next to Pattern shows the rest of the controls.</P>

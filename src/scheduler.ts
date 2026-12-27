@@ -12,7 +12,7 @@
  *
  * Based on Chris Wilson's "A Tale of Two Clocks" scheduling pattern.
  */
-import { getCurrentTime, getHeardTime, playSemitoneAt, SoundType } from './audio';
+import { getCurrentTime, getHeardTime, playClickAt, playSemitoneAt, SoundType } from './audio';
 import {
   AUDIO_LOOKAHEAD_SEC,
   RAF_EPSILON_SEC,
@@ -43,6 +43,9 @@ export type PlaybackEvent = {
 
 type UiCallback = (absSemitone: number, durationMs: number, event?: PlaybackEvent) => void;
 
+/** Called as an event's sound is scheduled, so something can sound with it: `pass` counts the loops */
+type ScheduledCallback = (event: PlaybackEvent, pass: number, atSec: number) => void;
+
 /** Phrase session — lookahead audio scheduling + rAF UI sync */
 type PhraseSession = {
   id: number;
@@ -54,6 +57,7 @@ type PhraseSession = {
   scheduleCycle: number;   // loop iteration the audio scheduler is in
   uiCycle: number;         // loop iteration the UI callbacks are in
   onUiNote: UiCallback;
+  onScheduled?: ScheduledCallback;
   soundType: SoundType;
   tickHandle: number | null;
   rafHandle: number | null;
@@ -82,6 +86,7 @@ class AudioScheduler {
    * @param events      Array of events with *absolute* AudioContext startTimeSec values.
    * @param startIndex  Begin part-way through the phrase (a running phrase that
    *                    was rescheduled); earlier events wait for the next loop.
+   * @param onScheduled Called with each event as its sound is scheduled.
    */
   startPhraseSession(
     events: PlaybackEvent[],
@@ -89,6 +94,7 @@ class AudioScheduler {
     soundType: SoundType,
     loopDurationSec?: number,
     startIndex = 0,
+    onScheduled?: ScheduledCallback,
   ): number {
     const id = this.nextId++;
     const session: PhraseSession = {
@@ -101,6 +107,7 @@ class AudioScheduler {
       scheduleCycle: 0,
       uiCycle: 0,
       onUiNote,
+      onScheduled,
       soundType,
       tickHandle: null,
       rafHandle: null,
@@ -142,6 +149,7 @@ class AudioScheduler {
           duration: Math.max(0.2, evt.durSec),
           type: session.soundType,
         });
+        session.onScheduled?.(evt, session.scheduleCycle, startTimeSec);
       } catch (error) {
         console.error('Failed to schedule note:', error);
       }
@@ -250,6 +258,25 @@ class AudioScheduler {
     const start = getCurrentTime() + AUDIO_LOOKAHEAD_SEC;
     const durSec = Math.max(0.05, durationMs / 1000);
     abses.forEach((abs, i) => this.scheduleNoteAt(sid, abs, start + (i * gapMs) / 1000, durSec, soundType));
+  }
+
+  /**
+   * Count in: a click at each of `times`, `onCount(1)`, `onCount(2)`… as each
+   * is heard, and `onCount(0)` when the count is over, at `endSec`.
+   */
+  countIn(times: readonly number[], endSec: number, onCount: (count: number) => void): void {
+    const sid = this.startSession((count) => {
+      if (count === 0) this.stopSession(sid);
+      onCount(count);
+    });
+    const session = this.sessions.get(sid);
+    if (!session) return;
+    times.forEach((atSec, i) => {
+      playClickAt(atSec, i === 0);
+      session.uiEvents.push({ abs: i + 1, durSec: 0, timeSec: atSec });
+    });
+    session.uiEvents.push({ abs: 0, durSec: 0, timeSec: endSec });
+    this._ensureLegacyRaf(session);
   }
 
   private _ensureLegacyRaf(s: Session): void {

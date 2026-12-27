@@ -95,3 +95,20 @@ describe('Transport in stand view', () => {
     expect(screen.getByRole('combobox', { name: 'Pattern' })).toBeInTheDocument();
   });
 });
+
+describe('Transport metronome', () => {
+  it('has a click, a count-in, and shows the count in place of Pause', () => {
+    setFormState({ clickEvery: 4, countIn: false, bpm: 300, swing: false });
+    const { rerender } = render(<Transport isPlaying={false} onTogglePlay={() => {}} />);
+    const click = screen.getByRole('combobox', { name: 'Metronome click' });
+    expect(click).toHaveTextContent('Click every 4 notes');
+    expect(click).toHaveAttribute('title', 'Metronome: 75 clicks a minute');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Count in' }));
+    expect(useFormStore.getState().countIn).toBe(true);
+
+    rerender(<Transport isPlaying onTogglePlay={() => {}} count={3} />);
+    expect(screen.getByRole('button', { name: 'Pause' })).toHaveTextContent('3');
+    setFormState({ clickEvery: 0, countIn: false });
+  });
+});

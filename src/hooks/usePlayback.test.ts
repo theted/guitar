@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { usePlayback } from '@/hooks/usePlayback';
 import { setFormState } from '@/store';
 import { scheduler } from '@/scheduler';
-import { stopAllAudio, stopVoicesStartingAfter } from '@/audio';
+import { stopAllAudio, stopVoicesStartingAfter, playClickAt } from '@/audio';
 import { AUDIO_LOOKAHEAD_SEC, STRUM_GAP_MS, STRUM_NOTE_MS } from '@/constants';
 import { toneAnimationManager } from '@/lib/tone-animation';
 
@@ -14,11 +14,13 @@ vi.mock('@/audio', () => ({
   stopVoicesStartingAfter: vi.fn(),
   getCurrentTime: vi.fn(() => audioNow),
   getHeardTime: vi.fn(() => audioNow),
+  playClickAt: vi.fn(),
 }));
 vi.mock('@/scheduler', () => ({
   scheduler: {
     startPhraseSession: vi.fn(() => 1),
     strumNow: vi.fn(),
+    countIn: vi.fn(),
     stopSession: vi.fn(),
     stopAll: vi.fn(),
   },
@@ -338,5 +340,63 @@ describe('usePlayback phrase direction', () => {
     await act(async () => { await result.current.togglePlay(); });
     act(() => result.current.stopAllPlayback());
     expect(setDirection).toHaveBeenLastCalledWith(null);
+  });
+});
+
+describe('usePlayback metronome', () => {
+  beforeEach(() => {
+    audioNow = 0;
+    vi.clearAllMocks();
+    setFormState({
+      scale: 'major', tone: 'e', phraseLoop: true, selectedPosition: null, selectedChordDegree: null,
+      bpm: 300, swing: false, clickEvery: 0, countIn: false,
+    });
+  });
+  afterEach(() => setFormState({ clickEvery: 0, countIn: false }));
+
+  const play = async () => {
+    const hook = renderHook(() => usePlayback());
+    await act(async () => { await hook.result.current.togglePlay(); });
+    return hook;
+  };
+
+  it('clicks on the notes asked for, and can be turned on without restarting the phrase', async () => {
+    await play();
+    const calls = vi.mocked(scheduler.startPhraseSession).mock.calls;
+    const [events, , , , , onScheduled] = calls[0];
+    onScheduled?.(events[0], 0, 1);
+    expect(playClickAt).not.toHaveBeenCalled();
+
+    act(() => setFormState({ clickEvery: 2 }));
+    expect(calls).toHaveLength(1);
+    [0, 1, 2, 3].forEach((index) => onScheduled?.(events[index], 0, 1 + index));
+    expect(vi.mocked(playClickAt).mock.calls).toEqual([[1, true], [3, false]]);
+  });
+
+  it('counts four clicks in on the beat, then starts the phrase', async () => {
+    setFormState({ countIn: true, clickEvery: 4 }); // 300 notes a minute, four to a click: 0.8 s
+    const { result } = await play();
+    const [clicks, end, onCount] = vi.mocked(scheduler.countIn).mock.calls[0];
+    expect(clicks.map((at) => Number((at - clicks[0]).toFixed(3)))).toEqual([0, 0.8, 1.6, 2.4]);
+    expect(end).toBeCloseTo(clicks[0] + 3.2, 6);
+    const [events] = vi.mocked(scheduler.startPhraseSession).mock.calls[0];
+    expect(events[0].startTimeSec).toBeCloseTo(end, 6);
+
+    act(() => onCount(3));
+    expect(result.current.count).toBe(3);
+    act(() => onCount(0));
+    expect(result.current.count).toBeNull();
+
+    act(() => onCount(2));
+    act(() => result.current.stopAllPlayback());
+    expect(result.current.count).toBeNull();
+    expect(result.current.isPlaying).toBe(false);
+  });
+
+  it('starts at once without Count in', async () => {
+    await play();
+    expect(scheduler.countIn).not.toHaveBeenCalled();
+    const [events] = vi.mocked(scheduler.startPhraseSession).mock.calls[0];
+    expect(events[0].startTimeSec).toBeCloseTo(AUDIO_LOOKAHEAD_SEC, 6);
   });
 });

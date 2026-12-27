@@ -553,6 +553,24 @@
 .reduce-motion .fret:hover .fret-dot,
 .reduce-motion .fret:active .fret-dot { transform: none; }
 
+/* Counting in: the number stands over the neck until the next click */
+.count-in {
+  position: absolute;
+  inset: 0 0 1.75rem;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  color: #fff6e0;
+  font-size: clamp(7rem, 42cqh, 20rem);
+  font-weight: 800;
+  font-variation-settings: "wdth" 125;
+  line-height: 1;
+  text-shadow: 0 2px 0 rgb(0 0 0 / 0.5), 0 0 40px rgb(0 0 0 / 0.75), 0 0 6px rgb(0 0 0 / 0.6);
+  animation: count-in 140ms ease-out;
+}
+@keyframes count-in { from { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .count-in { animation: none; } }
+
 /* ─── Controls ──────────────────────────────────────────────────────────── */
 /* Knob: a cap that turns inside a scale showing how far up it is */
 .knob {

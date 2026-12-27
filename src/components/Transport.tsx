@@ -15,6 +15,7 @@ import PhraseStrip from '@/components/guitar/PhraseStrip';
 import type { PhraseEvent } from '@/components/guitar/hooks/usePhraseEvents';
 import { ARP_SHAPES, TEMPO, clampTempo, type ArpShape, type PhraseMode } from '@/constants';
 import type { SoundType } from '@/audio';
+import { NOTES_PER_CLICK, clicksPerMinute, type NotesPerClick } from '@/theory/metronome';
 
 type TransportProps = {
   isPlaying: boolean;
@@ -25,6 +26,8 @@ type TransportProps = {
   maxOctaves?: number;
   /** Stand view: play, the phrase and the tempo in one thin row, the rest on request */
   compact?: boolean;
+  /** The number being counted in, or null */
+  count?: number | null;
 };
 
 const OCTAVE_OPTIONS = [1, 2, 3, 4, 5].map((value) => ({
@@ -32,6 +35,17 @@ const OCTAVE_OPTIONS = [1, 2, 3, 4, 5].map((value) => ({
   label: String(value),
   title: `${value} octave${value > 1 ? 's' : ''}`,
 }));
+
+const CLICK_NAMES: Record<NotesPerClick, string> = {
+  0: 'off',
+  1: 'every note',
+  2: 'every 2 notes',
+  3: 'every 3 notes',
+  4: 'every 4 notes',
+};
+const CLICK_GROUPS = [{
+  options: NOTES_PER_CLICK.map((value) => ({ value: String(value), label: CLICK_NAMES[value] })),
+}];
 
 const Control: React.FC<{ label: string; htmlFor?: string; children: React.ReactNode; className?: string }> = ({
   label, htmlFor, children, className,
@@ -97,10 +111,10 @@ const TempoStepper: React.FC<{ bpm: number }> = ({ bpm }) => (
 // Everything about *playing*: what to play, how fast, and what it sounds like.
 // Changes apply while playing: the phrase carries on from the same step with
 // the new pattern, tempo or sound (see usePhrasePlayer).
-const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events = [], maxOctaves = 5, compact = false }) => {
+const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events = [], maxOctaves = 5, compact = false, count = null }) => {
   const {
     phraseMode, arpShape, phraseOctaves, phraseDescend, phraseLoop, swing, bpm, soundType,
-    volume, muted,
+    volume, muted, clickEvery, countIn,
   } = useFormStore(useShallow((state) => ({
     phraseMode: state.phraseMode,
     arpShape: state.arpShape,
@@ -112,6 +126,8 @@ const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events =
     soundType: state.soundType,
     volume: state.volume,
     muted: state.muted,
+    clickEvery: state.clickEvery,
+    countIn: state.countIn,
   })));
 
   // On phones only play and pattern show until the rest is asked for
@@ -136,7 +152,7 @@ const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events =
       {/* What to play, how fast, and how it sounds, left to right */}
       <div
         className={cx(
-          'mx-auto flex max-w-[1680px] gap-x-4 px-4 sm:px-6 min-[85rem]:gap-x-5',
+          'mx-auto flex max-w-[1680px] gap-x-4 px-4 sm:px-6',
           brief ? 'items-center py-1' : 'flex-wrap items-end gap-y-3 pt-2 pb-3'
         )}
       >
@@ -148,7 +164,9 @@ const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events =
           title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
           aria-keyshortcuts="Space"
         >
-          {isPlaying
+          {count
+            ? <span className="type-wide text-2xl font-extrabold leading-none">{count}</span>
+            : isPlaying
             ? <Pause className="h-6 w-6" fill="currentColor" />
             : <Play className="ml-0.5 h-6 w-6" fill="currentColor" />}
         </button>
@@ -239,7 +257,7 @@ const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events =
           </Control>
         )}
 
-        <div id="transport-more" className={cx('flex flex-wrap gap-1.5', more)}>
+        <div id="transport-more" className={brief ? 'hidden' : cx('flex flex-wrap gap-1.5 sm:max-[85rem]:grid sm:max-[85rem]:grid-cols-2 sm:max-[85rem]:gap-1', more)}>
           <LampSwitch pressed={phraseDescend} onClick={() => setFormState({ phraseDescend: !phraseDescend })} title="Come back down after going up">
             Descend
           </LampSwitch>
@@ -248,6 +266,9 @@ const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events =
           </LampSwitch>
           <LampSwitch pressed={swing} onClick={() => setFormState({ swing: !swing })} title="Swing the eighth notes">
             Swing
+          </LampSwitch>
+          <LampSwitch pressed={countIn} onClick={() => setFormState({ countIn: !countIn })} title="Four clicks before the phrase starts">
+            Count in
           </LampSwitch>
         </div>
 
@@ -263,13 +284,24 @@ const Transport: React.FC<TransportProps> = ({ isPlaying, onTogglePlay, events =
             aria-valuetext={`${bpm} beats per minute`}
           />
           <div className="flex flex-col">
-            <label htmlFor="tempo" className="px-1 text-xs font-medium text-ink-3">Tempo</label>
+            <div className="flex items-center gap-1 pl-1">
+              <label htmlFor="tempo" className="text-xs font-medium text-ink-3">Tempo</label>
+              <Picker
+                variant="inline"
+                prefix="Click"
+                value={String(clickEvery)}
+                onValueChange={(v) => setFormState({ clickEvery: Number(v) as NotesPerClick })}
+                groups={CLICK_GROUPS}
+                aria-label="Metronome click"
+                title={clickEvery ? `Metronome: ${clicksPerMinute(bpm, clickEvery, swing)} clicks a minute` : 'Metronome'}
+              />
+            </div>
             <TempoStepper bpm={bpm} />
           </div>
         </div>
 
         <div className={cx('ml-auto flex items-end gap-x-5 gap-y-3 max-sm:w-full', more)}>
-          <Control label="Sound" className="w-36 max-sm:grow min-[85rem]:w-52">
+          <Control label="Sound" className="w-36 max-sm:grow min-[85rem]:w-48">
             <Picker
               value={soundType}
               onValueChange={(v) => setFormState({ soundType: v as SoundType })}
