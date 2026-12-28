@@ -83,6 +83,7 @@ src/
 │   └── ui/                     # Picker (Radix select), knob, lamp switch, segmented, stepper, slider, swatches
 ├── lib/tone-animation.ts       # Flash registry (frets, legend, phrase steps)
 ├── lib/notation.ts             # pretty(): "Bb" → "B♭" for display only
+├── fonts/                      # Archivo and its fonts.css; index.html preloads the latin file
 ├── types/music.ts              # Branded number types
 └── integration/                # Cross-module tests
 ```
