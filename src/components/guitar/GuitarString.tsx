@@ -146,8 +146,9 @@ type Props = {
   chord?: SelectedChord | null;
   /** Frets of the active practice position on this string, null when off */
   positionFrets?: Set<number> | null;
-  /** The first fret of that position */
+  /** The frets that position covers */
   positionLowFret?: number;
+  positionHighFret?: number;
   /** Frets the phrase plays on this string and which way, null when not fading */
   playedFrets?: ReadonlyMap<number, PlayedOn> | null;
   /** The fret on this string that holds the neck's tab stop, if any */
@@ -171,6 +172,7 @@ const GuitarString: React.FC<Props> = React.memo(({
   chord = null,
   positionFrets = null,
   positionLowFret,
+  positionHighFret,
   playedFrets = null,
   tabStopFret = null,
   onPlayNote,
@@ -187,6 +189,7 @@ const GuitarString: React.FC<Props> = React.memo(({
     chord,
     positionFrets,
     positionLowFret,
+    positionHighFret,
     playedFrets,
   });
 

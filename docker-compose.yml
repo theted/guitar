@@ -1,21 +1,23 @@
-version: "3.9"
-
+# For running it on your own machine. The live site is static files, built and
+# deployed by .github/workflows/deploy.yml.
 services:
+  # The dev server, with live reload: http://localhost:5173
   app:
-    image: node:18-alpine
+    image: node:20-alpine
     working_dir: /app
     volumes:
       - .:/app
+      # The container's own packages, not the ones installed on this machine
       - /app/node_modules
     ports:
       - "5173:5173"
     environment:
+      # File events don't cross every kind of bind mount
       - CHOKIDAR_USEPOLLING=true
-    command: sh -c "yarn install && yarn styles:watch & yarn start --host 0.0.0.0"
+    command: sh -c "npm ci && npm start"
 
+  # The built site, as nginx serves it: http://localhost:8080
   web:
     build: .
     ports:
       - "8080:80"
-    depends_on:
-      - app

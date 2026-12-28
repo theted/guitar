@@ -21,6 +21,8 @@ type UsePhrasePlayerArgs = {
   passSteps?: number;
   /** The phrase is swung: its steps come in pairs */
   swing?: boolean;
+  /** Steps in a bar, for the backing: changes keep their place in the bar. Unset for a phrase */
+  barSteps?: number;
   /** Called as each step's sound is scheduled, with steps counted since Play: the metronome */
   onStep?: (step: number, atSec: number) => void;
   /** Counts in: given the earliest the phrase could start, says when it does */
@@ -39,6 +41,8 @@ export type PhraseRun = {
   stepsBefore?: number;
   /** Even steps in one pass */
   passSteps?: number;
+  /** Steps in a bar, when it's the backing */
+  barSteps?: number;
   /** Set while counting in: when the count is over and the phrase starts */
   countInEnds?: number;
 };
@@ -86,6 +90,22 @@ export const resumePoint = (
   return { index: endedOnFirst ? 1 : 0, at };
 };
 
+/**
+ * Where the backing carries on when it changes: like a phrase, from the next
+ * step on its beat, except that it always keeps its place in the bar, however
+ * many bars are left. Turning it on, or off, starts from the top.
+ */
+export const resumeBacking = (
+  run: PhraseRun,
+  now: number,
+  events: PhraseEvent[],
+  barSteps: number | undefined,
+): { index: number; at: number } | null => {
+  if (events.length === 0) return null;
+  const next = nextStep(run, now) ?? { index: 0, at: run.base + run.passDuration };
+  return { index: run.barSteps === barSteps ? next.index % events.length : 0, at: next.at };
+};
+
 /** Steps since Play at the step of `run` that starts at `at` (see `stepsBefore`) */
 const stepsAt = (run: PhraseRun, index: number, at: number): number => {
   const pass = run.passDuration > 0
@@ -124,6 +144,7 @@ export const usePhrasePlayer = ({
   silenceOthers,
   passSteps = events.length,
   swing = false,
+  barSteps,
   onStep,
   leadIn,
 }: UsePhrasePlayerArgs) => {
@@ -174,7 +195,7 @@ export const usePhrasePlayer = ({
     const session = playSessionRef.current + 1;
     playSessionRef.current = session;
     const base = at - events[fromIndex].startTimeSec;
-    runRef.current = { events, base, passDuration: loopDuration, loop, stepsBefore, passSteps };
+    runRef.current = { events, base, passDuration: loopDuration, loop, stepsBefore, passSteps, barSteps };
 
     // Looping repeats this single pass natively in the scheduler — no event
     // pre-generation, and it runs until stopped instead of for a fixed window.
@@ -200,7 +221,7 @@ export const usePhrasePlayer = ({
         setPlaying(false);
       }, endsInMs + 100);
     }
-  }, [endRun, events, loop, loopDuration, passSteps, onPlayNote, onStep, soundType, setPlaying]);
+  }, [endRun, events, loop, loopDuration, passSteps, barSteps, onPlayNote, onStep, soundType, setPlaying]);
 
   const begin = useCallback(() => {
     const at = getCurrentTime() + AUDIO_LOOKAHEAD_SEC;
@@ -224,18 +245,22 @@ export const usePhrasePlayer = ({
       timerRef.current = window.setTimeout(begin, RECOUNT_DELAY_MS);
       return;
     }
-    const resume = resumePoint(runRef.current, now, events, loop);
+    const switched = runRef.current.barSteps !== barSteps;
+    const resume = switched || barSteps
+      ? resumeBacking(runRef.current, now, events, barSteps)
+      : resumePoint(runRef.current, now, events, loop);
     // A single pass on its last note just finishes, unless the change takes
     // it further. An empty phrase still goes through startRun, which stops.
     if (!resume && events.length > 0) return;
     // Notes already scheduled for later belong to the old phrase
     stopVoicesStartingAfter(now);
     const index = resume?.index ?? 0;
-    const stepsBefore = stepsBeforeResume(runRef.current, now, index, swing);
+    // A switch is a new beat to count from: the first bar's, or the phrase's
+    const stepsBefore = switched ? 0 : stepsBeforeResume(runRef.current, now, index, swing);
     // Only sets state when the new phrase is empty and playback has to end
     startRun(index, Math.max(resume?.at ?? now, now + 0.01), stepsBefore);
     // startRun changes exactly when the phrase, its loop or its sound does
-  }, [startRun, begin, endRun, events, loop, swing]);
+  }, [startRun, begin, endRun, events, loop, swing, barSteps]);
 
   const onTogglePlay = useCallback(() => {
     if (isPlaying) {

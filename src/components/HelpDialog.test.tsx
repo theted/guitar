@@ -12,7 +12,7 @@ describe('HelpDialog', () => {
       .map((button) => button.textContent);
     expect(topics).toEqual([
       'Key and scale', 'The neck', 'Playing', 'Following along', 'Positions',
-      'Chords', 'Settings', 'Keyboard', 'Saving and sharing',
+      'Chords', 'Backing', 'Settings', 'Keyboard', 'Saving and sharing',
     ]);
     // Every topic links to a section with that heading
     topics.forEach((topic) => expect(within(dialog).getByRole('heading', { name: topic! })).toBeInTheDocument());

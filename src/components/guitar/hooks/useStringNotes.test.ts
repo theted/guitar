@@ -1,7 +1,8 @@
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { useStringNotes } from "./useStringNotes";
-import { selectChord } from "./useSelectedChord";
+import { getHarmony } from "@/theory/harmony";
+import { describeChord, selectChord } from "./useSelectedChord";
 
 const renderStringNotes = (
   overrides: Partial<Parameters<typeof useStringNotes>[0]> = {}
@@ -132,5 +133,37 @@ describe("useStringNotes", () => {
     expect(notes[0].chordLabel).toBeNull();
     expect(notes[0].inPosition).toBeNull();
     expect(notes[0].played).toBeNull();
+  });
+});
+
+describe("useStringNotes with a chord of the blues", () => {
+  const [one] = getHarmony("a", "blues");
+  const chord = describeChord(one, "blues", true);
+  // The A string (abs -19), open to the 12th fret
+  const notes = renderStringNotes({ note: -19, frets: 12, scale: "blues", keyy: "a", chord });
+
+  it("marks the chord's 3rd, which the scale hasn't got, as the chord writes it", () => {
+    expect(notes[4]).toMatchObject({
+      label: "C#3", isSelected: false, degree: null, degreeName: "3", chordTone: true, chordLabel: "3", role: 3,
+    });
+    // The scale's own ♭3 is no part of the chord, and doesn't take its colour
+    expect(notes[3]).toMatchObject({ label: "C3", isSelected: true, chordTone: false, chordLabel: "♭3" });
+    // Neither in the scale nor the chord
+    expect(notes[1]).toMatchObject({ chordTone: false, degreeName: null, role: null });
+  });
+
+  it("puts it in the position when the hand is over it, with a finger", () => {
+    const boxed = renderStringNotes({
+      note: -19, frets: 12, scale: "blues", keyy: "a", chord,
+      positionFrets: new Set([3, 5, 6, 7]), positionLowFret: 3, positionHighFret: 7,
+    });
+    expect(boxed[4].inPosition).toBe(true);
+    expect(boxed[4].finger).not.toBeNull();
+    expect(boxed[10].inPosition).toBe(false);
+    const elsewhere = renderStringNotes({
+      note: -19, frets: 12, scale: "blues", keyy: "a", chord,
+      positionFrets: new Set([5, 6, 7]), positionLowFret: 5, positionHighFret: 9,
+    });
+    expect(elsewhere[4].inPosition).toBe(false);
   });
 });

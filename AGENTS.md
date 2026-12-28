@@ -6,8 +6,8 @@ does today; if you change the architecture, update this file in the same commit.
 ## Project overview
 
 An interactive fretboard for learning scales: pick a key and a scale, see it on
-a configurable neck, hear phrases played back on it, and practise position
-boxes and diatonic chords.
+a configurable neck, hear phrases played back on it, practise position boxes
+and diatonic chords, and solo over a backing of chords.
 
 **Stack:** React 19 · TypeScript · Vite · Zustand (persisted) · Tailwind CSS 4 ·
 Radix UI (select only) · Web Audio API. Animations are hand-rolled with the Web
@@ -52,17 +52,19 @@ src/
 │   ├── spelling.ts             # Enharmonic spelling (Bb vs A#) per key
 │   ├── intervals.ts            # Interval names (P1, m3, …)
 │   ├── chords.ts               # Diatonic chords for heptatonic scales
+│   ├── harmony.ts              # The chords to solo over with any scale, and its notes named from them
+│   ├── backing.ts              # A chart of those chords as notes for a guitar and a bass
 │   ├── positions.ts            # String base notes, fretboard range, position boxes
 │   ├── fingering.ts            # Which string/fret each phrase note is played on
 │   ├── roles.ts                # What a note does in the scale or chord (root, 3rd, 5th, 7th): its colour
 │   └── metronome.ts            # Which steps click, and how long a count-in beat is
 ├── constants/
-│   ├── scales.ts  tones.ts  tunings.ts  phrases.ts   # catalogs + UI groupings
+│   ├── scales.ts  tones.ts  tunings.ts  phrases.ts  backing.ts   # catalogs + UI groupings
 │   ├── defaults.ts  scheduler.ts  animation.ts
 │   └── index.ts                # the import surface: `from "@/constants"`
 ├── hooks/
 │   ├── usePlayback.ts          # Playback orchestration (owns the phrase)
-│   ├── useKeyboardShortcuts.ts # Space / Escape / arrow keys / F / ?
+│   ├── useKeyboardShortcuts.ts # Space / Escape / arrow keys / B / F / ?
 │   ├── useStandView.ts         # Stand view: asked for, or a screen too short for the page
 │   ├── useWakeLock.ts          # Keeps the screen on while playing or in stand view
 │   ├── useMediaQuery.ts        # and the breakpoints the layout shares with the CSS
@@ -71,11 +73,13 @@ src/
 │   ├── Header.tsx              # Key row, title (= scale picker), scale legend
 │   ├── KeyStrip.tsx            # The twelve keys: in the header, under the neck in stand view
 │   ├── Transport.tsx           # Bottom bar: play, pattern, octaves, tempo, metronome, sound, volume
+│   ├── PlaySwitch.tsx          # Phrase or Backing: what Play plays
+│   ├── BackingChart.tsx        # The backing's chart, in place of the phrase strip
 │   ├── HelpDialog.tsx          # The help page: what everything does, and the keys
 │   ├── controls/               # Settings drawer (SetupControls), shared option and shortcut lists
 │   ├── guitar/                 # The neck, its toolbar, and the phrase strip (shown in Transport)
 │   │   ├── geometry.ts         # Fret spacing, inlays, string gauges, the stand view's zoom
-│   │   └── hooks/              # Fretboard geometry, phrase events, the selected chord
+│   │   └── hooks/              # Fretboard geometry, phrase events, the selected chord, the backing
 │   └── ui/                     # Picker (Radix select), knob, lamp switch, segmented, stepper, slider, swatches
 ├── lib/tone-animation.ts       # Flash registry (frets, legend, phrase steps)
 ├── lib/notation.ts             # pretty(): "Bb" → "B♭" for display only
@@ -177,6 +181,38 @@ for the neck, legend, transport and playback. The "Chord" label mode is
 offered only while a chord is selected; a stored `chord` reads as Degrees
 otherwise.
 
+### 3c. The backing (`theory/harmony.ts`, `theory/backing.ts`, `useBacking`)
+
+With `backing` on, Play strums a chart instead of playing a phrase. The chart
+(`progression`) is a list of scale degrees, one to a bar, so it follows the key
+and scale; `null` means none has been picked, and `suggestedProgression` gives
+the one that suits the scale. Read it with `barsOf`, and whether it's on with
+`backingOn`: a scale with no chords (`hasHarmony`) has no backing, whatever the
+setting says.
+
+`getHarmony(key, scale)` gives the seven chords to write it with. Seven-note
+scales make their own, five-note ones borrow from the scale they come from, and
+the blues has dominant sevenths. So a chord can have **notes the scale hasn't**
+(the 3rd of A7 in A blues): `useStringNotes` gives those a role, a degree name
+and the chord's spelling, though `isSelected` and `degree` say they're outside
+the scale.
+
+`buildBacking` turns the chart into one step per eighth, each with what the
+guitar and bass play on it. They go through the phrase player as phrase events
+with `backing` set, so looping, the click, the count-in and live changes are the
+ones phrases have; only where a change resumes differs (`resumeBacking`: it
+keeps its place in the bar). The guitar has the chosen sound, the bass its own.
+Each string is a voice of its own (`backingString`), damped when the chord
+changes, so a backing never cuts a note played on the neck.
+
+`usePlayhead` is the bar and beat being heard, a store of its own because it
+isn't a setting. `useShownChord()` is the chord in that bar, or the practised
+chord with the backing off: use it for anything drawn on the neck, and
+`useSelectedChord()` for what Play arpeggiates. It changes once a chord, so the
+neck re-renders on chord changes and not on beats. On the last beat before a
+change `cueArrival` rings the notes the next chord adds, in the colour they'll
+have.
+
 ### 4. Audio (`audio/`)
 
 ```
@@ -216,6 +252,8 @@ plucked string buffer ─────┴→ [filter] → [distortion] → [delay
   string count and, between guitar and bass, its octave.
 
 - `playSemitoneAt(semitone, atTime, { duration, type })` is the only entry point.
+  `level` and `backingString` are for the backing. `prepareSemitone` renders a
+  plucked note ahead of time: a chord's worth takes ~100 ms the first time.
 - Every voice (and the reverb return) connects to the **master bus**
   (`getMasterBus()`), not to `destination`, so `setMasterVolume(0–1)` affects
   sounding notes and tails and costs nothing per note.
@@ -252,6 +290,7 @@ Chris Wilson's "two clocks" pattern, with one public entry point per use case:
 scheduler.startPhraseSession(events, onUiNote, soundType, loopDurationSec?) // → sessionId
 scheduler.triggerNow(abs, durationMs, soundType, onUiNote)                  // fret clicks
 scheduler.strumNow(abses, gapMs, durationMs, soundType, onUiNote)          // a picked chord
+scheduler.strumBackingNow(notes, soundType)                                // a chord written into the chart
 scheduler.stopSession(id) / scheduler.stopAll()
 ```
 
@@ -280,7 +319,8 @@ click its own pitch far below any string, because a new voice on a pitch ends
 the last one there.
 
 `PlaybackEvent` carries `index` (position in the sequence) and optionally
-`stringIndex`/`fret` when the event targets one specific fret.
+`stringIndex`/`fret` when the event targets one specific fret, or `backing`: the
+notes to play on that step instead of `abs`.
 
 ### 6. Highlighting (`lib/tone-animation.ts`)
 
@@ -373,14 +413,15 @@ shortcuts leave a keyboard-focused `gridcell` alone.
 App
 ├── Header                    what: KeyStrip · title/scale picker · ScaleLegend (flashes) · LabelPicker when wide
 ├── Guitar                    how it's shown
-│   ├── ChordStrip            diatonic chords, Triads | 7ths (heptatonic scales only)
+│   ├── ChordStrip            diatonic chords, Triads | 7ths (heptatonic scales only); with the backing on,
+│   │                         the chords its chart is written with
 │   ├── PositionStrip         position boxes
 │   ├── LabelPicker           notes / degrees / intervals (/ fingers in a position, / chord with a chord)
 │   ├── GuitarNeck → Board + GuitarString → StringFret
 │   └── FretMarkers           fret numbers
-├── Transport                 play: PhraseStrip (the phrase note by note) above
-│                             play/pause · pattern · octaves · lamps | tempo · click | sound · volume
-│                             (a chord: arpeggio · shape; a position: the box)
+├── Transport                 play: PhraseStrip (the phrase note by note) or BackingChart above
+│                             play/pause · PlaySwitch over pattern · octaves · lamps | tempo · click | sound · volume
+│                             (a chord: arpeggio · shape; a position: the box; the backing: progression · feel)
 ├── ControlsPanel (drawer)
 │   └── SetupControls         instrument · sound · positions · display · keyboard
 └── HelpDialog                the help page, from the header's Help button or ?
@@ -425,7 +466,8 @@ The fretboard renders ~150 fret elements. What keeps it smooth:
 - `React.memo` on `StringFret`, `GuitarString`, `GuitarNeck`, `PhraseStep`, with
   memoized descriptors so unrelated store changes skip them entirely.
 - Flashes go through the animation registry, never through React state — no
-  component re-renders during playback.
+  component re-renders while a phrase plays. The backing re-renders its chart on
+  the beat and the neck when the chord changes.
 - `playNote` reads trail settings via `useFormStore.getState()` at call time so
   the callback identity stays stable; otherwise dragging the trail slider would
   re-render the whole fretboard.
@@ -464,7 +506,7 @@ body. Wood, nut, wires and inlays are a single `Board` layer behind the strings.
 
 ## Testing
 
-46 test files, ~1000 tests, all under `src/` next to what they test, plus
+51 test files, ~1100 tests, all under `src/` next to what they test, plus
 `src/integration/` for cross-module behaviour. `vitest` + Testing Library +
 jsdom. On Node 22+ the test workers run with `--no-experimental-webstorage`
 (`vite.config.ts`); otherwise Node's own empty `localStorage` shadows jsdom's. jsdom has no

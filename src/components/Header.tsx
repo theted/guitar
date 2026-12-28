@@ -11,6 +11,7 @@ import { setFormState, useFormStore } from '@/store';
 import { WIDE, useMediaQuery } from '@/hooks/useMediaQuery';
 import { scales, type ScaleName } from '@/constants';
 import { getDiatonicChords } from '@/theory/chords';
+import { hasHarmony } from '@/theory/harmony';
 import { getScalePitchClasses } from '@/music';
 import { getDisplayTonic, formatNote } from '@/theory/spelling';
 import { pretty } from '@/lib/notation';
@@ -23,12 +24,14 @@ type HeaderProps = {
   onToggleStand?: () => void;
 };
 
-// A scale without diatonic chords drops the chord selection, rather than
-// keeping it hidden and silently reviving it later
-const scaleChange = (tone: string, scale: ScaleName) =>
-  getDiatonicChords(tone, getScalePitchClasses(scales[scale])).length > 0
-    ? { scale }
-    : { scale, selectedChordDegree: null };
+// A scale without diatonic chords drops the chord selection, and one with
+// nothing to play it over the backing, rather than keeping them hidden and
+// silently reviving them later
+const scaleChange = (tone: string, scale: ScaleName) => ({
+  scale,
+  ...(getDiatonicChords(tone, getScalePitchClasses(scales[scale])).length === 0 && { selectedChordDegree: null }),
+  ...(!hasHarmony(scale) && { backing: false }),
+});
 
 // Everything about *what* is on the neck: the key, the scale, and the notes
 // that make it up. The title is the scale picker itself.
@@ -154,7 +157,7 @@ const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenHelp, stand = fal
             onClick={copyLink}
             className={utility}
             aria-label={copied ? 'Link copied' : 'Copy a link to this exercise'}
-            title="Copy a link to this key, scale, pattern and tempo"
+            title="Copy a link to this key and scale, with the pattern or chart and its tempo"
           >
             {copied ? <Check className="h-4 w-4" aria-hidden /> : <Link2 className="h-4 w-4" aria-hidden />}
             <span className={word} aria-live="polite">{copied ? 'Link copied' : 'Copy link'}</span>

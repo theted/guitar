@@ -8,7 +8,7 @@ import { pretty } from '@/lib/notation';
 import { scales } from '@/constants';
 import { useFormStore } from '@/store';
 import ScaleDegree from './ScaleDegree';
-import { useSelectedChord } from './hooks/useSelectedChord';
+import { useShownChord } from './hooks/useSelectedChord';
 
 // The scale's notes with their degrees, drawn as they are on the neck: this is
 // what its colours mean. Each lights up as it sounds. While a chord is being
@@ -22,14 +22,17 @@ const ScaleLegend: React.FC = () => {
     }))
   );
 
-  const chord = useSelectedChord();
+  const chord = useShownChord();
   const keyOffset = useMemo(() => keyToOffset(keyy), [keyy]);
   const pitchClasses = useMemo(() => getScalePitchClasses(scales[scale]), [scale]);
   const degrees = useMemo(
     () => (chord ? pitchClasses.map((pc) => chord.labels.get(pc) ?? '') : getDegreeNames(keyy, pitchClasses)),
     [chord, keyy, pitchClasses]
   );
-  const roles = useMemo(() => noteRoles(degrees), [degrees]);
+  const roles = useMemo(
+    () => (chord ? pitchClasses.map((pc) => chord.roles.get(pc) ?? null) : noteRoles(degrees)),
+    [chord, pitchClasses, degrees]
+  );
   const degreeLabels = useMemo(
     () => getScaleSpelling(keyy, pitchClasses).map((note) => pretty(formatNote(note))),
     [keyy, pitchClasses]

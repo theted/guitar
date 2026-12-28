@@ -141,6 +141,32 @@ describe("seventh chords", () => {
   });
 });
 
+describe("chords the exotic scales make", () => {
+  it("names every chord of every seven-note scale, triad and seventh", () => {
+    for (const scale of Object.keys(scales) as Array<keyof typeof scales>) {
+      for (const chord of chordsFor("c", scale)) {
+        for (const text of [chord.name, chord.roman, chord.seventhName, chord.seventhRoman]) {
+          expect(text, `${scale}, degree ${chord.degree}`).not.toContain("?");
+        }
+        // Four notes are never announced as the three-note chord
+        expect(chord.seventhName).not.toBe(chord.name);
+        expect(chord.seventhRoman).not.toBe(chord.roman);
+      }
+    }
+  });
+
+  it.each([
+    // Named by their intervals from the root, as spelled in the key
+    ["double harmonic", 5, "G(b5)", "G7b5", "V7(♭5)", ["G", "B", "Db", "F"]],
+    ["double harmonic", 3, "Em", "Em6", "iii6", ["E", "G", "B", "Db"]],
+    ["double harmonic", 7, "Bsus2(b5)", "B6sus2(b5)", "VII6sus2(♭5)", ["B", "Db", "F", "Ab"]],
+    ["persian", 1, "C(b5)", "Cmaj7b5", "Imaj7(♭5)", ["C", "E", "Gb", "B"]],
+    ["persian", 5, "Gbsus4", "Gbmaj7sus4", "Vmaj7sus4", ["Gb", "B", "Db", "F"]],
+  ] as const)("%s, degree %i", (scale, degree, name, seventhName, seventhRoman, noteNames) => {
+    expect(chordsFor("c", scale)[degree - 1]).toMatchObject({ name, seventhName, seventhRoman, noteNames });
+  });
+});
+
 describe("chordRelativeNames", () => {
   const major = getScalePitchClasses(scales.major);
 

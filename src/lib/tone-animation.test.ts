@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { toneAnimationManager, flashKeyframes, cueKeyframes, vibrationKeyframes, vibrationMs } from "./tone-animation";
+import { toneAnimationManager, flashKeyframes, arrivalKeyframes, cueKeyframes, vibrationKeyframes, vibrationMs } from "./tone-animation";
 
 // jsdom has no Web Animations API; record calls per overlay element
 const animateMock = vi.fn(function (this: HTMLElement) {
@@ -359,5 +359,42 @@ describe("vibrating strings", () => {
     expect(vibrationMs(20)).toBe(420);
     expect(vibrationMs(300)).toBe(900);
     expect(vibrationMs(5000)).toBe(1800);
+  });
+});
+
+describe("the notes the next chord brings", () => {
+  const withCue = (abs: number, outside = false) => {
+    const el = makeFret(abs);
+    // Registered again, as the cue is looked up when a fret registers
+    const cue = document.createElement("span");
+    cue.className = "tone-cue";
+    el.appendChild(cue);
+    if (outside) el.dataset.outside = "";
+    toneAnimationManager.clearToneClass(el);
+    toneAnimationManager.applyToneClass(el, abs);
+    return cue;
+  };
+
+  it("are ringed in every octave, in the colour they will have", () => {
+    toneAnimationManager.setMode("octave-specific");
+    const cues = [withCue(5), withCue(17)];
+    const other = withCue(6);
+    toneAnimationManager.cueArrival(5, 3, 600);
+    expect(cues.map((cue) => cue.dataset.role)).toEqual(["3", "3"]);
+    expect(other.dataset.role).toBeUndefined();
+    expect(animateMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("are left alone outside the position being practised", () => {
+    withCue(5, true);
+    toneAnimationManager.cueArrival(5, 1, 600);
+    expect(animateMock).not.toHaveBeenCalled();
+  });
+
+  it("grow to the size of the dot, or are just there with reduced motion", () => {
+    const scales = (motion: boolean) => arrivalKeyframes(motion).map((k) => Number(/scale\(([\d.]+)\)/.exec(String(k.transform))?.[1]));
+    const [from, , to] = scales(true);
+    expect(from).toBeLessThan(to);
+    expect(new Set(scales(false))).toEqual(new Set([to]));
   });
 });

@@ -117,6 +117,20 @@ describe("migrateFormState — v7", () => {
     expect(migrateFormState({ startOctave: 5 }).startOctave).toBe(5);
   });
 
+  it("keeps an octave 6 chosen since, when a later version is migrated", async () => {
+    const { useFormStore } = await import("./store");
+    const load = async (version: number) => {
+      localStorage.setItem("formState", JSON.stringify({ state: { startOctave: 6, bpm: 140 }, version }));
+      await useFormStore.persist.rehydrate();
+      localStorage.removeItem("formState");
+      return useFormStore.getState();
+    };
+    expect(await load(7)).toMatchObject({ startOctave: 6, bpm: 140 });
+    expect(await load(8)).toMatchObject({ startOctave: 6, bpm: 140 });
+    // Saved before v7, it was the default nobody picked
+    expect(await load(6)).toMatchObject({ startOctave: 4, bpm: 140 });
+  });
+
   it("keeps a stored sound, and starts new players on a steel-string guitar", () => {
     expect(migrateFormState({ soundType: "marimba" }).soundType).toBe("marimba");
     expect(migrateFormState({}).soundType).toBe("acoustic-steel");
@@ -272,5 +286,28 @@ describe("the old Russian tuning", () => {
     expect(useFormStore.getState().tuningName).toBe("Russian 7-String");
     localStorage.removeItem("formState");
     expect(migrateFormState({ tuningName: "DEAD", startOctave: 4 })).toMatchObject({ tuningName: "DEAD", startOctave: 4 });
+  });
+});
+
+describe("the backing's settings", () => {
+  it("start off, with the chart left to the scale", () => {
+    const base = migrateFormState({});
+    expect(base).toMatchObject({ backing: false, progression: null, backingFeel: "strummed", backingBpm: 90 });
+  });
+
+  it("keep a chart that can be played, an empty one too, and drop anything else", async () => {
+    const { sanitizeFormState } = await import("./store");
+    const base = migrateFormState({});
+    const kept = (progression: unknown) => sanitizeFormState({ ...base, progression: progression as never }).progression;
+    expect(kept([1, 5, 6, 4])).toEqual([1, 5, 6, 4]);
+    expect(kept([])).toEqual([]);
+    for (const bad of [[0], [8], [1.5], ["1"], "1-4", { length: 1 }, Array(17).fill(1)]) expect(kept(bad)).toBeNull();
+  });
+
+  it("fall back for a feel there isn't, and keep the tempo in range", async () => {
+    const { sanitizeFormState } = await import("./store");
+    const base = migrateFormState({});
+    expect(sanitizeFormState({ ...base, backing: "yes" as never, backingFeel: "constructor" as never, backingBpm: 900 }))
+      .toMatchObject({ backing: false, backingFeel: "strummed", backingBpm: 240 });
   });
 });

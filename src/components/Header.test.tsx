@@ -31,6 +31,20 @@ describe('Header', () => {
     expect(onOpenHelp).toHaveBeenCalledTimes(1);
   });
 
+  it('turns the backing off for a scale with no chords to play it over', () => {
+    setFormState({ scale: 'major', backing: true, selectedChordDegree: 2 });
+    renderHeader();
+    const pick = (name: string) => {
+      fireEvent.keyDown(screen.getByRole('combobox', { name: 'Scale' }), { key: 'ArrowDown' });
+      fireEvent.keyDown(screen.getByRole('option', { name }), { key: 'Enter' });
+    };
+    // A five-note scale has a backing, but no chords of its own to practise
+    pick('Pentatonic minor');
+    expect(useFormStore.getState()).toMatchObject({ scale: 'pentatonic', backing: true, selectedChordDegree: null });
+    pick('Whole tone');
+    expect(useFormStore.getState()).toMatchObject({ scale: 'whole tone', backing: false });
+  });
+
   it('titles the page with the key and scale', () => {
     renderHeader();
     const title = screen.getByRole('heading', { level: 1 });

@@ -6,7 +6,7 @@ import { useShallow } from "zustand/react/shallow";
 import GuitarString from "./GuitarString";
 import type { RenderedString } from "./hooks/useRenderedStrings";
 import { useScalePositions } from "./hooks/useScalePositions";
-import { useSelectedChord } from "./hooks/useSelectedChord";
+import { useShownChord } from "./hooks/useSelectedChord";
 import { useFretboard } from "./hooks/useFretboard";
 import type { PhraseEvent } from "./hooks/usePhraseEvents";
 import { phraseCoverage, type PlayedOn } from "./phraseCoverage";
@@ -81,7 +81,7 @@ const GuitarNeck: React.FC<GuitarNeckProps> = React.memo(({ descriptors, frets, 
     flashMode: state.flashMode,
     noteColors: state.noteColors,
   })));
-  const chord = useSelectedChord();
+  const chord = useShownChord();
 
   // What the phrase lights, string by string, when the rest is to fade. This
   // changes with the phrase, never per note: which way is playing is an
@@ -187,6 +187,7 @@ const GuitarNeck: React.FC<GuitarNeckProps> = React.memo(({ descriptors, frets, 
               : null
           }
           positionLowFret={activePosition?.lowFret}
+          positionHighFret={activePosition?.highFret}
           playedFrets={played ? played[descriptor.lowIndex] ?? NOTHING_PLAYED : null}
           frets={frets}
           columns={columns}

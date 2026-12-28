@@ -1,21 +1,39 @@
 import { useEffect } from "react";
-import { setFormState, useFormStore, type FormState } from "@/store";
-import { KEYS, PHRASE_MODE_GROUPS, scales, clampTempo, type KeyName, type PhraseMode } from "@/constants";
+import { isProgression, setFormState, useFormStore, type FormState } from "@/store";
+import {
+  BACKING_FEELS, KEYS, PHRASE_MODE_GROUPS, scales, clampBeats, clampTempo, suggestedProgression, type KeyName, type PhraseMode,
+} from "@/constants";
+import { backingOn, barsOf } from "@/components/guitar/hooks/useBacking";
 import { hasOwn } from "@/lib/own";
 
 // The part of the setup worth sharing: what to practise, not how the neck is
 // drawn. Kept in the URL hash so a copied link opens the same exercise.
-type Shared = Pick<FormState, "tone" | "scale" | "phraseMode" | "bpm">;
+type SharedPhrase = Pick<FormState, "tone" | "scale" | "phraseMode" | "bpm">;
+type SharedBacking = Pick<FormState,
+  "tone" | "scale" | "backing" | "progression" | "backingFeel" | "chordSevenths" | "swing" | "backingBpm">;
+type Shared = SharedPhrase & SharedBacking;
 
 const PATTERNS = new Set<string>(PHRASE_MODE_GROUPS.flatMap((group) => group.modes.map((mode) => mode.value)));
 
-export const toUrlHash = (state: Shared): string => {
-  const params = new URLSearchParams({
-    key: state.tone,
-    scale: state.scale,
-    pattern: state.phraseMode,
-    bpm: String(state.bpm),
-  });
+const FEELS = Object.fromEntries(BACKING_FEELS.map((feel) => [feel.value, feel.value])) as
+  Record<FormState["backingFeel"], FormState["backingFeel"]>;
+const CHORD_SIZES = { triads: false, sevenths: true } as const;
+const SWINGS = { on: true, off: false } as const;
+
+// A backing's link has its chart in place of a pattern: degrees of the scale,
+// a bar each. `bpm` is then its tempo, in beats.
+export const toUrlHash = (state: SharedPhrase | Shared): string => {
+  const params = new URLSearchParams({ key: state.tone, scale: state.scale });
+  if ("backing" in state && backingOn(state)) {
+    params.set("chart", barsOf(state).join("-"));
+    params.set("feel", state.backingFeel);
+    params.set("chords", state.chordSevenths ? "sevenths" : "triads");
+    params.set("swing", state.swing ? "on" : "off");
+    params.set("bpm", String(state.backingBpm));
+  } else {
+    params.set("pattern", state.phraseMode);
+    params.set("bpm", String(state.bpm));
+  }
   return `#${params.toString()}`;
 };
 
@@ -29,8 +47,29 @@ export const readUrlHash = (hash: string): Partial<Shared> => {
   if (hasOwn(scales, scale)) shared.scale = scale;
   const pattern = params.get("pattern");
   if (pattern && PATTERNS.has(pattern)) shared.phraseMode = pattern as PhraseMode;
-  const bpm = Number(params.get("bpm"));
-  if (params.has("bpm") && Number.isFinite(bpm)) shared.bpm = clampTempo(Math.round(bpm));
+  // Number("") is 0, which is no tempo at all
+  const bpm = params.get("bpm") ? Math.round(Number(params.get("bpm"))) : NaN;
+
+  const chart = params.get("chart");
+  if (chart === null) {
+    if (Number.isFinite(bpm)) shared.bpm = clampTempo(bpm);
+    return shared;
+  }
+  // An empty chart is one waiting to be written; one that can't be read is
+  // left out, for the one that suits the scale
+  const bars = chart === "" ? [] : /^\d(-\d)*$/.test(chart) ? chart.split("-").map(Number) : null;
+  shared.backing = true;
+  // The one that suits the scale is kept as just that, so it still changes
+  // with the scale after a reload
+  const suits = shared.scale && suggestedProgression(shared.scale).bars.join() === bars?.join();
+  shared.progression = isProgression(bars) && !suits ? bars : null;
+  const feel = params.get("feel");
+  if (hasOwn(FEELS, feel)) shared.backingFeel = feel;
+  const chords = params.get("chords");
+  if (hasOwn(CHORD_SIZES, chords)) shared.chordSevenths = CHORD_SIZES[chords];
+  const swing = params.get("swing");
+  if (hasOwn(SWINGS, swing)) shared.swing = SWINGS[swing];
+  if (Number.isFinite(bpm)) shared.backingBpm = clampBeats(bpm);
   return shared;
 };
 
@@ -43,9 +82,10 @@ export const useShareableUrl = () => {
     const open = () => {
       const fromUrl = readUrlHash(window.location.hash);
       if (Object.keys(fromUrl).length === 0) return;
-      // A link to a pattern plays that pattern, not a position or chord
+      // A link to a pattern or a backing plays that, not a position or chord
       // practised here before
-      setFormState(fromUrl.phraseMode ? { ...fromUrl, selectedPosition: null, selectedChordDegree: null } : fromUrl);
+      const exercise = fromUrl.phraseMode || fromUrl.backing;
+      setFormState(exercise ? { backing: false, ...fromUrl, selectedPosition: null, selectedChordDegree: null } : fromUrl);
     };
     open();
 

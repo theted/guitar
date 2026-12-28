@@ -5,6 +5,7 @@ const audio = vi.hoisted(() => ({
   currentTime: 0,
   outputLatency: 0,
   playSemitoneAt: vi.fn(),
+  prepareSemitone: vi.fn(),
   playClickAt: vi.fn(),
 }));
 
@@ -12,6 +13,7 @@ vi.mock("./audio", () => ({
   getCurrentTime: () => audio.currentTime,
   getHeardTime: () => audio.currentTime - audio.outputLatency,
   playSemitoneAt: audio.playSemitoneAt,
+  prepareSemitone: audio.prepareSemitone,
   playClickAt: audio.playClickAt,
 }));
 
@@ -206,5 +208,32 @@ describe("AudioScheduler", () => {
     vi.advanceTimersByTime(16);
 
     expect(onUiNote).toHaveBeenCalledWith(5, 120);
+  });
+
+  it("plays a step of the backing a string at a time, and nothing on a rest", () => {
+    audio.currentTime = 10;
+    const strum = [
+      { abs: -31, after: 0, ring: 1, level: 0.5, string: 6, sound: "bass" as const },
+      { abs: -19, after: 0.02, ring: 0.9, level: 0.26, string: 0 },
+    ];
+    scheduler.startPhraseSession(
+      events(
+        { abs: 0, startTimeSec: 10, durSec: 0.1, index: 0, backing: strum },
+        { abs: 0, startTimeSec: 10.1, durSec: 0.1, index: 1, backing: [] }
+      ),
+      vi.fn(),
+      "acoustic-steel"
+    );
+    expect(audio.playSemitoneAt.mock.calls).toEqual([
+      [-31, 10, { duration: 1, type: "bass", level: 0.5, backingString: 6 }],
+      [-19, 10.02, { duration: 0.9, type: "acoustic-steel", level: 0.26, backingString: 0 }],
+    ]);
+  });
+
+  it("gets every string ready before it strums a chord", () => {
+    audio.prepareSemitone.mockReset();
+    scheduler.strumBackingNow([{ abs: -19, after: 0, ring: 1, level: 1, string: 0 }], "piano");
+    expect(audio.prepareSemitone).toHaveBeenCalledWith(-19, "piano");
+    expect(audio.prepareSemitone.mock.invocationCallOrder[0]).toBeLessThan(audio.playSemitoneAt.mock.invocationCallOrder[0]);
   });
 });

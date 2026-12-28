@@ -128,7 +128,7 @@ const fakeContext = ({ cancelAndHold = true } = {}) => {
     gainsInto: (target: unknown) => gains.filter((node) => node.outputs.has(target)),
     envelopeNodes,
     envelopes: () => envelopeNodes().map((node) => node.gain),
-    play: (sound: SoundType, start: number, duration: number, semitone = 0) =>
+    play: (sound: SoundType, start: number, duration: number, semitone = 0, options?: { level?: number; damped?: boolean }) =>
       synthesizeSound(
         ctx as unknown as AudioContext,
         semitone,
@@ -137,6 +137,7 @@ const fakeContext = ({ cancelAndHold = true } = {}) => {
         duration,
         SOUND_PRESETS[sound],
         sound,
+        options,
       ),
   };
 };
@@ -343,5 +344,26 @@ describe('the shared reverb', () => {
     audio.play('synth-pad', 0, 1);
     expect(audio.convolvers).toHaveLength(0);
     expect(audio.gainsInto(buses.master).map((node) => node.gain.value)).toEqual([close(0.6)]);
+  });
+
+  it('plays a voice at a level, into the room as well', () => {
+    const [full, half] = [fakeContext(), fakeContext()];
+    full.play('acoustic-nylon', 0, 1);
+    half.play('acoustic-nylon', 0, 1, 0, { level: 0.5 });
+    const levels = (audio: ReturnType<typeof fakeContext>) => {
+      const master = audio.envelopeNodes()[0];
+      return [...master.outputs].map((node) => (node as FakeGain).gain.value);
+    };
+    expect(levels(half)).toHaveLength(2);
+    expect(levels(half)).toEqual(levels(full).map((level) => level / 2));
+  });
+
+  it('lets a string go when it is damped, and ring on when it is not', () => {
+    const audio = fakeContext();
+    audio.play('acoustic-steel', 0, 0.6);
+    audio.play('acoustic-steel', 0, 0.6, 5, { damped: true });
+    const { masterEnvelope } = SOUND_PRESETS['acoustic-steel'];
+    expect(audio.sources[0].stopped).toBeCloseTo(envelopeTimes(0, 1.8, masterEnvelope).end, 9);
+    expect(audio.sources[1].stopped).toBeCloseTo(envelopeTimes(0, 0.6, masterEnvelope).end, 9);
   });
 });

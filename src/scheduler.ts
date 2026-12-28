@@ -12,7 +12,8 @@
  *
  * Based on Chris Wilson's "A Tale of Two Clocks" scheduling pattern.
  */
-import { getCurrentTime, getHeardTime, playClickAt, playSemitoneAt, SoundType } from './audio';
+import { getCurrentTime, getHeardTime, playClickAt, playSemitoneAt, prepareSemitone, SoundType } from './audio';
+import type { BackingNote } from './theory/backing';
 import {
   AUDIO_LOOKAHEAD_SEC,
   RAF_EPSILON_SEC,
@@ -39,6 +40,8 @@ export type PlaybackEvent = {
   fret?: number;
   /** Time until the next step: how long the UI shows this as the note being played */
   stepSec?: number;
+  /** A step of the backing: what the band plays on it, instead of `abs`. Empty is a rest */
+  backing?: readonly BackingNote[];
 };
 
 type UiCallback = (absSemitone: number, durationMs: number, event?: PlaybackEvent) => void;
@@ -69,6 +72,12 @@ type Session = {
   onUiNote: UiCallback;
   uiEvents: { abs: number; durSec: number; timeSec: number }[];
   rafId: number | null;
+};
+
+const playBackingAt = (notes: readonly BackingNote[], atSec: number, soundType: SoundType): void => {
+  notes.forEach(({ abs, after, ring, level, string, sound }) => {
+    playSemitoneAt(abs, atSec + after, { duration: ring, type: sound ?? soundType, level, backingString: string });
+  });
 };
 
 class AudioScheduler {
@@ -145,10 +154,14 @@ class AudioScheduler {
 
       // One failed note must not break the tick chain and silence the session
       try {
-        playSemitoneAt(evt.abs, startTimeSec, {
-          duration: Math.max(0.2, evt.durSec),
-          type: session.soundType,
-        });
+        if (evt.backing) {
+          playBackingAt(evt.backing, startTimeSec, session.soundType);
+        } else {
+          playSemitoneAt(evt.abs, startTimeSec, {
+            duration: Math.max(0.2, evt.durSec),
+            type: session.soundType,
+          });
+        }
         session.onScheduled?.(evt, session.scheduleCycle, startTimeSec);
       } catch (error) {
         console.error('Failed to schedule note:', error);
@@ -258,6 +271,17 @@ class AudioScheduler {
     const start = getCurrentTime() + AUDIO_LOOKAHEAD_SEC;
     const durSec = Math.max(0.05, durationMs / 1000);
     abses.forEach((abs, i) => this.scheduleNoteAt(sid, abs, start + (i * gapMs) / 1000, durSec, soundType));
+  }
+
+  /** Get notes of the backing ready, so a whole chord of them can start on time */
+  prepareBacking(notes: readonly BackingNote[], soundType: SoundType): void {
+    notes.forEach(({ abs, sound }) => prepareSemitone(abs, sound ?? soundType));
+  }
+
+  /** One chord of the backing, now: how a bar sounds as it's written */
+  strumBackingNow(notes: readonly BackingNote[], soundType: SoundType): void {
+    this.prepareBacking(notes, soundType);
+    playBackingAt(notes, getCurrentTime() + AUDIO_LOOKAHEAD_SEC, soundType);
   }
 
   /**

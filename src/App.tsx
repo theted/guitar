@@ -103,6 +103,7 @@ const App: React.FC = () => {
         maxOctaves={maxOctaves}
         compact={stand}
         count={count}
+        onStrumChord={strumChord}
       />
 
       <ControlsPanel

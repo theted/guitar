@@ -5,6 +5,7 @@ import { scheduler } from '@/scheduler';
 import { stopAllAudio, stopVoicesStartingAfter, playClickAt } from '@/audio';
 import { AUDIO_LOOKAHEAD_SEC, STRUM_GAP_MS, STRUM_NOTE_MS } from '@/constants';
 import { toneAnimationManager } from '@/lib/tone-animation';
+import { usePlayhead } from '@/components/guitar/hooks/useBacking';
 
 // No Web Audio in jsdom: the scheduler and audio layer are stand-ins
 let audioNow = 0;
@@ -20,6 +21,8 @@ vi.mock('@/scheduler', () => ({
   scheduler: {
     startPhraseSession: vi.fn(() => 1),
     strumNow: vi.fn(),
+    strumBackingNow: vi.fn(),
+    prepareBacking: vi.fn(),
     countIn: vi.fn(),
     stopSession: vi.fn(),
     stopAll: vi.fn(),
@@ -398,5 +401,137 @@ describe('usePlayback metronome', () => {
     expect(scheduler.countIn).not.toHaveBeenCalled();
     const [events] = vi.mocked(scheduler.startPhraseSession).mock.calls[0];
     expect(events[0].startTimeSec).toBeCloseTo(AUDIO_LOOKAHEAD_SEC, 6);
+  });
+});
+
+describe('usePlayback with the backing', () => {
+  beforeEach(() => {
+    audioNow = 0;
+    vi.clearAllMocks();
+    usePlayhead.setState({ bar: 0, beat: null });
+    setFormState({
+      scale: 'major', tone: 'c', backing: true, progression: [1, 5, 6, 4], backingFeel: 'strummed', backingBpm: 120,
+      chordSevenths: false, swing: false, phraseLoop: false, bpm: 300, clickEvery: 0, countIn: false,
+      selectedPosition: null, selectedChordDegree: null, showNextNote: true,
+    });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    setFormState({ backing: false, progression: null, clickEvery: 0, countIn: false });
+  });
+
+  const start = async () => {
+    const hook = renderHook(() => usePlayback());
+    await act(async () => { await hook.result.current.togglePlay(); });
+    return hook.result;
+  };
+  const session = () => {
+    const { calls } = vi.mocked(scheduler.startPhraseSession).mock;
+    const [events, onNote, sound, loopSec, startIndex, onScheduled] = calls[calls.length - 1];
+    return {
+      events, sound, loopSec, startIndex: startIndex ?? 0,
+      hear: (index: number) => act(() => onNote(0, 250, events[index])),
+      schedule: (index: number, at: number) => onScheduled?.(events[index], 0, at),
+    };
+  };
+  /** The pitch classes (C = 0) of a step */
+  const heard = (index: number) =>
+    [...new Set(session().events[index].backing?.map(({ abs }) => (((abs + 4) % 12) + 12) % 12))].sort((a, b) => a - b);
+
+  it('plays the chart round and round, whatever Loop says, a chord to a bar', async () => {
+    await start();
+    const { events, loopSec } = session();
+    // Four bars of eight eighths at 120: two seconds a bar
+    expect(events).toHaveLength(32);
+    expect(loopSec).toBeCloseTo(8, 9);
+    expect([0, 8, 16, 24].map(heard)).toEqual([[0, 4, 7], [2, 7, 11], [0, 4, 9], [0, 5, 9]]);
+  });
+
+  it('has the first bar ready before the clock starts', async () => {
+    await start();
+    expect(scheduler.prepareBacking).toHaveBeenCalled();
+    expect(vi.mocked(scheduler.prepareBacking).mock.invocationCallOrder[0])
+      .toBeLessThan(vi.mocked(scheduler.startPhraseSession).mock.invocationCallOrder[0]);
+  });
+
+  it('moves the playhead a beat at a time, and stays on its bar when stopped', async () => {
+    const result = await start();
+    session().hear(0);
+    expect(usePlayhead.getState()).toEqual({ bar: 0, beat: 0 });
+    session().hear(1); // an offbeat
+    expect(usePlayhead.getState()).toEqual({ bar: 0, beat: 0 });
+    session().hear(12);
+    expect(usePlayhead.getState()).toEqual({ bar: 1, beat: 2 });
+    act(() => result.current.stopAllPlayback());
+    expect(usePlayhead.getState()).toEqual({ bar: 1, beat: null });
+  });
+
+  it('announces only the notes the next chord adds, on the last beat', async () => {
+    const cue = vi.spyOn(toneAnimationManager, 'cueArrival').mockImplementation(() => {});
+    await start();
+    session().hear(4);
+    expect(cue).not.toHaveBeenCalled();
+    session().hear(6);
+    // C to G: the G is there already. B (E = 0: 7) is the 3rd, D (10) the 5th
+    expect(cue.mock.calls).toEqual([[7, 3, 500], [10, 5, 500]]);
+    cue.mockClear();
+    // Round the end: F to C brings E and G
+    session().hear(30);
+    expect(cue.mock.calls.map(([pc]) => pc)).toEqual([0, 3]);
+    cue.mockClear();
+    act(() => setFormState({ showNextNote: false }));
+    session().hear(6);
+    expect(cue).not.toHaveBeenCalled();
+  });
+
+  it('clicks on beats, not on eighths', async () => {
+    setFormState({ clickEvery: 2 });
+    await start();
+    for (let step = 0; step < 8; step += 1) session().schedule(step, step / 4);
+    expect(vi.mocked(playClickAt).mock.calls.map(([at]) => at)).toEqual([0, 1]);
+  });
+
+  it('counts four beats in at its own tempo', async () => {
+    setFormState({ countIn: true });
+    await start();
+    const [clicks, end] = vi.mocked(scheduler.countIn).mock.calls[0];
+    expect(clicks.map((at) => at - AUDIO_LOOKAHEAD_SEC)).toEqual([0, 0.5, 1, 1.5].map((at) => expect.closeTo(at, 9)));
+    expect(end).toBeCloseTo(AUDIO_LOOKAHEAD_SEC + 2, 9);
+  });
+
+  it('takes a change to the chart from the next step, in place', async () => {
+    const result = await start();
+    audioNow = AUDIO_LOOKAHEAD_SEC + 2.6; // the second bar, before its fourth eighth
+    act(() => setFormState({ progression: [1, 4, 6, 4] }));
+    expect(session().startIndex).toBe(11);
+    expect(session().events[11].startTimeSec).toBeCloseTo(AUDIO_LOOKAHEAD_SEC + 2.75, 6);
+    expect(heard(13)).toEqual([0, 5, 9]);
+    // Emptied, there's nothing left to play
+    act(() => setFormState({ progression: [] }));
+    expect(result.current.isPlaying).toBe(false);
+  });
+
+  it('goes over to the phrase from its first note when switched while playing', async () => {
+    const result = await start();
+    expect(result.current.events).toEqual([]);
+    audioNow = AUDIO_LOOKAHEAD_SEC + 2.6;
+    act(() => setFormState({ backing: false }));
+    expect(result.current.isPlaying).toBe(true);
+    expect(session().startIndex).toBe(0);
+    expect(session().events[0].backing).toBeUndefined();
+    expect(session().events[0].startTimeSec).toBeCloseTo(AUDIO_LOOKAHEAD_SEC + 2.75, 6);
+    expect(result.current.events.length).toBeGreaterThan(0);
+    expect(usePlayhead.getState().beat).toBeNull();
+  });
+
+  it('sounds a chord as the backing plays it when it is written in, but not over the music', async () => {
+    const { result } = renderHook(() => usePlayback());
+    await act(async () => { await result.current.strumChord(5); });
+    expect(scheduler.strumNow).not.toHaveBeenCalled();
+    const [notes] = vi.mocked(scheduler.strumBackingNow).mock.calls[0];
+    expect(new Set(notes.map(({ abs }) => (((abs + 4) % 12) + 12) % 12))).toEqual(new Set([7, 11, 2]));
+    await act(async () => { await result.current.togglePlay(); });
+    await act(async () => { await result.current.strumChord(4); });
+    expect(scheduler.strumBackingNow).toHaveBeenCalledTimes(1);
   });
 });
